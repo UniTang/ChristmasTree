@@ -10,7 +10,14 @@ export function exportPng(sourceCanvas, ornaments, treeIndex=0, ratio='3:4', nam
   const masterContext=master.getContext('2d');
   masterContext.fillStyle='#f7eee0';
   masterContext.fillRect(0,0,master.width,master.height);
+  // Leave a wide safety margin around the edited scene. A landscape crop can
+  // then keep the entire tree instead of slicing off its top or lower branches.
+  const safeScale=.58;
+  masterContext.save();
+  masterContext.translate(master.width*(1-safeScale)/2,master.height*(1-safeScale)/2);
+  masterContext.scale(safeScale,safeScale);
   drawScene(masterContext,master.width,master.height,ornaments,null,false,null,treeIndex,customTree);
+  masterContext.restore();
 
   const [ratioWidth,ratioHeight]=ratio.split(':').map(Number);
   const targetRatio=ratioWidth/ratioHeight;
@@ -31,7 +38,7 @@ export function exportPng(sourceCanvas, ornaments, treeIndex=0, ratio='3:4', nam
   if(signature){
     ctx.save();
     ctx.textAlign='right';ctx.textBaseline='bottom';ctx.fillStyle='#506852';ctx.shadowColor='#ffffff99';ctx.shadowBlur=4;
-    ctx.font='italic 58px "Snell Roundhand","Segoe Script","Bradley Hand",cursive';
+    ctx.font='italic 116px "Snell Roundhand","Segoe Script","Bradley Hand",cursive';
     ctx.fillText(signature,output.width-48,output.height-36);
     ctx.restore();
   }
