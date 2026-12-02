@@ -1,0 +1,35 @@
+.ornament-categories {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px 3px;
+  scrollbar-width: thin;
+}
+
+.ornament-categories button {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border: 1px solid #e5d4bd;
+  border-radius: 15px;
+  background: #fffaf2;
+  color: #49634b;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ornament-categories button[aria-pressed="true"] {
+  border-color: #49634b;
+  background: #49634b;
+  color: white;
+}
+
+.ornament-sprite {
+  display: block;
+  width: 44px;
+  height: 44px;
+  background-size: 300% 300%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
