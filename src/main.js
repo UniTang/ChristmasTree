@@ -1,11 +1,18 @@
 import { ornamentGroups, treeStyles } from './game/catalog.js';
 import { state, addOrnament, selected, removeSelected } from './game/state.js';
-import { drawScene, loadArtwork } from './render/renderer.js';
-import { drawPaper } from './render/paper.js';
-import { setupCards } from './platform/card-ui.js';
+import { drawSceneBase, drawSceneStickers, loadArtwork } from './render/renderer.js?v=mobile1';
+import { drawPaper } from './render/paper.js?v=mobile1';
+import { setupCards } from './platform/card-ui.js?v=mobile1';
+import { closeDialog, showDialog } from './platform/dialog.js';
 
 const canvas=document.querySelector('#scene');
 const ctx=canvas.getContext('2d');
+const baseLayer = document.createElement('canvas');
+const baseContext = baseLayer.getContext('2d');
+let baseKey = null;
+let frame = 0;
+let sceneWidth = 0;
+let sceneHeight = 0;
 const tray=document.querySelector('#tray');
 let gesture=null,preview=null;
 const backgrounds = new Map();
@@ -49,11 +56,43 @@ undoDecoration.onclick = () => {
   render();
 };
 
-function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);ctx.setTransform(d,0,0,d,0,0);render()}
-function render(){
+function resize(){
   const { width, height } = canvas.getBoundingClientRect();
-  drawScene(ctx,width,height,state.ornaments,state.selectedId,true,preview,state.treeIndex,state.customTrees[state.treeIndex]);
-  drawPaper(ctx, width, height, backgrounds.get(state.treeIndex)?.image);
+  if (width === sceneWidth && height === sceneHeight) return;
+  if (!width || !height) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  sceneWidth = width;
+  sceneHeight = height;
+  canvas.width = baseLayer.width = Math.max(1, Math.round(width * dpr));
+  canvas.height = baseLayer.height = Math.max(1, Math.round(height * dpr));
+  for (const layer of [ctx, baseContext]) {
+    layer.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+  }
+  baseKey = null;
+  render();
+}
+function render(){
+  if (frame) return;
+  frame = requestAnimationFrame(() => {
+    frame = 0;
+    if (!sceneWidth || !sceneHeight) return;
+    const tree = state.customTrees[state.treeIndex];
+    const paper = backgrounds.get(state.treeIndex)?.image;
+    const key = [
+      state.treeIndex, tree && loadArtwork(tree, render).naturalWidth,
+      paper, paper && loadArtwork(paper, render).naturalWidth
+    ].join('|');
+    // The tree and paper only need to be drawn again when their artwork or size changes.
+    if (baseKey !== key) {
+      baseContext.clearRect(0, 0, sceneWidth, sceneHeight);
+      drawSceneBase(baseContext, sceneWidth, sceneHeight, state.treeIndex, tree);
+      drawPaper(baseContext, sceneWidth, sceneHeight, paper);
+      baseKey = key;
+    }
+    ctx.clearRect(0, 0, sceneWidth, sceneHeight);
+    ctx.drawImage(baseLayer, 0, 0, sceneWidth, sceneHeight);
+    drawSceneStickers(ctx, sceneWidth, sceneHeight, state.ornaments, state.selectedId, true, preview);
+  });
 }
 function point(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,nx:(e.clientX-r.left)/r.width,ny:(e.clientY-r.top)/r.height}}
 function hit(p){for(let i=state.ornaments.length-1;i>=0;i--){const o=state.ornaments[i],dx=p.x-o.x*canvas.clientWidth,dy=p.y-o.y*canvas.clientHeight,c=Math.cos(o.rotation),s=Math.sin(o.rotation),lx=dx*c+dy*s,ly=-dx*s+dy*c,h=Math.max(26,o.size*canvas.clientWidth*.64);if(Math.abs(lx)<=h+18&&Math.abs(ly)<=h+18){const near=Math.hypot(Math.abs(lx)-h,Math.abs(ly)-h)<=22,corner=near?(lx<0?(ly<0?0:2):(ly<0?1:3)):-1;return{o,corner,dx,dy}}}return null}
@@ -73,6 +112,7 @@ function addCard(item){
     if(item.cell===undefined){
       const image=document.createElement('img');
       image.src=item.image;
+      image.loading='lazy';
       image.alt=item.label || '自绘装饰';
       icon.append(image);
     }else{
@@ -82,11 +122,11 @@ function addCard(item){
       card.setAttribute('aria-label',item.label);
     }
     card.append(icon);
-    loadArtwork(item.image,render);
   }else card.textContent=item.emoji;
   card.onpointerdown=e=>{
     if(gesture || (e.pointerType==='mouse'&&e.button!==0))return;
     preview={...item,x:.5,y:.55,size:.075,rotation:0};
+    if (item.image) loadArtwork(item.image, render);
     gesture={kind:'new', pointerId:e.pointerId};
     e.preventDefault();
   };
@@ -279,7 +319,7 @@ function beginDrawing(mode) {
   stroke = null;
   undoDrawing.disabled = true;
   clearDrawing();
-  drawDialog.showModal();
+  showDialog(drawDialog);
 }
 
 function drawingPoint(event) {
@@ -372,10 +412,10 @@ document.querySelector('#saveDrawing').onclick = () => {
   }
   loadArtwork(image, render);
   render();
-  drawDialog.close();
+  closeDialog(drawDialog);
 };
 for (const button of document.querySelectorAll('[data-close]')) {
-  button.onclick = () => document.getElementById(button.dataset.close).close();
+  button.onclick = () => closeDialog(document.getElementById(button.dataset.close));
 }
 
 setupCards(() => {
@@ -387,5 +427,6 @@ setupCards(() => {
     ornaments: state.ornaments.map(ornament => ({ ...ornament }))
   };
 });
-new ResizeObserver(resize).observe(canvas);
+if (typeof ResizeObserver === 'function') new ResizeObserver(resize).observe(canvas);
+else window.addEventListener('resize', resize);
 resize();

@@ -51,20 +51,48 @@
 }
 
 #result #preview {
-  width: auto;
+  display: block;
   max-width: 100%;
   max-height: 38dvh;
+  object-fit: contain;
+  margin: 12px auto;
+  border-radius: 14px;
 }
 
-#savePictureDialog img, #shareCard img {
-  width: auto;
+#savePictureDialog img, #shareCard canvas {
+  display: block;
   max-width: 100%;
   max-height: 65dvh;
+  object-fit: contain;
+  margin: 12px auto;
+  border-radius: 14px;
 }
 
 #shareCard [hidden], #result [hidden] {
-  display: none;
+  display: none !important;
 }
+
+dialog:not([open]) { display: none; }
+dialog.dialog-fallback[open] {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+}
+.dialog-fallback-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #26392fcc;
+}
+
+html, body, button, a, input, select { touch-action: manipulation; }
+.topbar, .tray-heading, .draw-actions, .brushes, .result-actions {
+  touch-action: pan-y;
+}
+.tray, .ornament-categories { touch-action: pan-x; }
+dialog::backdrop { backdrop-filter: none; }
 
 #shareCard[open] {
   overflow-y: auto;

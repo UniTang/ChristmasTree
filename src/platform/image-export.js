@@ -1,16 +1,25 @@
-import { drawScene, loadArtwork } from '../render/renderer.js';
-import { drawPaper } from '../render/paper.js';
+import { drawScene, loadArtwork } from '../render/renderer.js?v=mobile1';
+import { drawPaper } from '../render/paper.js?v=mobile1';
 
 export const exportRatios = ['3:4', '4:3', '1:1', '9:16', '16:9'];
 
 export async function prepareArtwork({ tree, ornaments, paper }) {
   const sources = new Set([tree, paper?.image, ...ornaments.map(ornament => ornament.image)]);
-  await Promise.all([...sources].filter(Boolean).map(source => loadArtwork(source).decode()));
+  await Promise.all([...sources].filter(Boolean).map(source => {
+    const image = loadArtwork(source);
+    if (image.complete) {
+      return image.naturalWidth ? Promise.resolve() : Promise.reject(new Error('Image failed to load'));
+    }
+    return new Promise((resolve, reject) => {
+      image.addEventListener('load', resolve, { once: true });
+      image.addEventListener('error', reject, { once: true });
+    });
+  }));
 }
 
-export function renderCard({ width, height, ornaments, treeIndex, ratio, to, from, tree, paper }, maxEdge = 1600) {
+export function renderCard({ width, height, ornaments, treeIndex, ratio, to, from, tree, paper }, maxEdge = 1600,
+  output = document.createElement('canvas')) {
   const [ratioWidth, ratioHeight] = ratio.split(':').map(Number);
-  const output = document.createElement('canvas');
   const resolution = Math.floor(maxEdge / Math.max(ratioWidth, ratioHeight));
   output.width = ratioWidth * resolution;
   output.height = ratioHeight * resolution;

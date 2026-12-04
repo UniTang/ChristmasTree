@@ -5,9 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7eee0">
   <title>Christmas Tree Decoration</title>
-  <link rel="stylesheet" href="./styles/main.css">
+  <meta name="description" content="装饰你的圣诞树，做成一张给朋友的冬日贺卡。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="圣诞树贺卡">
+  <meta property="og:description" content="打开冬日信封，看看朋友为你装饰的圣诞树。">
+  <meta property="og:image" content="https://unitang.github.io/ChristmasTree/assets/handdrawn/fb-001-tree.png">
+  <link rel="stylesheet" href="./styles/main.css?v=mobile1">
   <link rel="stylesheet" href="./styles/ornament-categories.css">
-  <link rel="stylesheet" href="./styles/greeting-card.css">
+  <link rel="stylesheet" href="./styles/greeting-card.css?v=mobile1">
 </head>
 <body>
   <main class="game-shell">
@@ -33,7 +38,7 @@
       <label for="cardFrom">From <small>选填</small></label>
       <input id="cardFrom" maxlength="32" autocomplete="off" placeholder="署名">
     </div>
-    <img id="preview" alt="完成的圣诞树作品">
+    <canvas id="preview" role="img" aria-label="完成的圣诞树作品" hidden></canvas>
     <div class="result-actions">
       <button type="button" id="savePicture" class="finish" disabled>保存图片</button>
       <button type="button" id="shareLink" class="share-link" disabled>分享链接</button>
@@ -55,8 +60,8 @@
       <span class="envelope-seal" aria-hidden="true">✦</span>
     </button>
     <p id="greetingStatus" role="status">正在准备贺卡…</p>
-    <img id="sharedCardImage" alt="朋友分享的圣诞树贺卡" hidden>
+    <canvas id="sharedCardImage" role="img" aria-label="朋友分享的圣诞树贺卡" hidden></canvas>
   </dialog>
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/main.js?v=mobile1"></script>
 </body>
 </html>

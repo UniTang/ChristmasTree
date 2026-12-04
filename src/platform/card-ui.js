@@ -1,5 +1,6 @@
-import { prepareArtwork, renderCard } from './image-export.js';
-import { createCardLink, readCardLink } from './card-link.js';
+import { prepareArtwork, renderCard } from './image-export.js?v=mobile1';
+import { createCardLink, getCardToken, readCardLink } from './card-link.js?v=mobile1';
+import { closeDialog, isDialogOpen, showDialog } from './dialog.js';
 
 const find = id => document.getElementById(id);
 
@@ -14,7 +15,7 @@ export function setupCards(getScene) {
   const status = find('cardStatus');
   const copiedLink = find('copiedLink');
   let scene = null;
-  let previewFrame = 0;
+  let previewTimer = 0;
   let openCount = 0;
 
   function cardDetails() {
@@ -26,14 +27,14 @@ export function setupCards(getScene) {
     status.hidden = !message;
   }
 
-  function updatePreview() {
+  function updatePreview(delay = 0) {
     share.textContent = '分享链接';
     copiedLink.hidden = true;
     if (!scene) return;
-    cancelAnimationFrame(previewFrame);
-    previewFrame = requestAnimationFrame(() => {
-      if (result.open && scene) preview.src = renderCard(cardDetails(), 800).toDataURL('image/png');
-    });
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => {
+      if (isDialogOpen(result) && scene) renderCard(cardDetails(), 640, preview);
+    }, delay);
   }
 
   find('finish').onclick = async () => {
@@ -46,33 +47,33 @@ export function setupCards(getScene) {
     save.disabled = share.disabled = true;
     share.textContent = '分享链接';
     setStatus('正在准备作品…');
-    result.showModal();
+    showDialog(result);
     try {
       await prepareArtwork(nextScene);
-      if (!result.open || request !== openCount) return;
+      if (!isDialogOpen(result) || request !== openCount) return;
       scene = nextScene;
       preview.hidden = false;
       save.disabled = share.disabled = false;
       setStatus();
       updatePreview();
     } catch {
-      if (result.open && request === openCount) setStatus('有素材没加载成功，请刷新网页后再试。');
+      if (isDialogOpen(result) && request === openCount) setStatus('有素材没加载成功，请刷新网页后再试。');
     }
   };
-  find('close').onclick = () => result.close();
+  find('close').onclick = () => closeDialog(result);
   for (const field of [ratio, to, from]) {
     field.addEventListener('input', () => {
       if (scene) setStatus();
-      updatePreview();
+      updatePreview(120);
     });
   }
 
   const saveDialog = find('savePictureDialog');
   save.onclick = () => {
     find('savePictureImage').src = renderCard(cardDetails()).toDataURL('image/png');
-    saveDialog.showModal();
+    showDialog(saveDialog);
   };
-  find('closeSavePicture').onclick = () => saveDialog.close();
+  find('closeSavePicture').onclick = () => closeDialog(saveDialog);
 
   share.onclick = async () => {
     if (location.protocol !== 'https:' && location.protocol !== 'http:') {
@@ -87,15 +88,29 @@ export function setupCards(getScene) {
       setStatus(error.message);
       return;
     }
-    try {
-      await navigator.clipboard.writeText(link);
+    const inWeChat = /MicroMessenger/i.test(navigator.userAgent);
+    let copied = false;
+    if (inWeChat || !navigator.clipboard?.writeText) {
+      copiedLink.value = link;
+      copiedLink.hidden = false;
+      copiedLink.focus();
+      copiedLink.select();
+      try { copied = document.execCommand('copy'); } catch { /* The selected field is still available. */ }
+    } else {
+      try {
+        await navigator.clipboard.writeText(link);
+        copied = true;
+      } catch { /* Show the link for manual copying. */ }
+    }
+    if (copied) {
+      copiedLink.hidden = true;
       share.textContent = '已复制';
-      setStatus('把链接发给朋友，她就能在网页里打开贺卡。');
-    } catch {
+      setStatus(new URL(link).hash ? '链接较长，微信打不开时可用手机浏览器打开，或直接分享图片。' : '把链接发给朋友，就能在网页里打开贺卡。');
+    } else {
       copiedLink.value = link;
       copiedLink.hidden = false;
       copiedLink.select();
-      setStatus('请复制下方的贺卡链接。');
+      setStatus('请长按下方链接并复制。');
     }
   };
 
@@ -107,59 +122,70 @@ function setupIncomingCard() {
   const envelope = find('openShareCard');
   const fold = envelope.querySelector('.envelope-fold');
   const status = find('greetingStatus');
-  const image = find('sharedCardImage');
+  const artwork = find('sharedCardImage');
   const title = find('greetingTitle');
   let incoming = null;
+  let openingTimer;
 
   async function showIncoming() {
-    if (!new URLSearchParams(location.hash.slice(1)).has('card')) return;
-    const sourceHash = location.hash;
+    const url = new URL(location.href);
+    const token = getCardToken(url);
+    if (!token) return;
+    clearTimeout(openingTimer);
     incoming = null;
-    image.hidden = true;
+    artwork.hidden = true;
     envelope.hidden = false;
     envelope.disabled = true;
     envelope.classList.remove('is-opening');
     title.textContent = '你收到了一张圣诞贺卡';
     status.textContent = '正在准备贺卡…';
-    if (!dialog.open) dialog.showModal();
+    showDialog(dialog);
     try {
-      const card = readCardLink(sourceHash);
+      const card = readCardLink(url);
       if (!card) throw new Error('Empty card');
       await prepareArtwork(card);
-      if (!dialog.open || sourceHash !== location.hash) return;
-      incoming = renderCard(card, 1200).toDataURL('image/png');
+      if (!isDialogOpen(dialog) || token !== getCardToken(new URL(location.href))) return;
+      incoming = renderCard(card, 1000, artwork);
       status.textContent = '点击信封打开贺卡。';
       envelope.disabled = false;
       envelope.focus();
     } catch {
-      if (!dialog.open || sourceHash !== location.hash) return;
+      if (!isDialogOpen(dialog) || token !== getCardToken(new URL(location.href))) return;
       envelope.hidden = true;
       status.textContent = '这张贺卡没能打开。关掉窗口后可以开始装饰自己的树。';
     }
   }
 
-  envelope.onclick = async () => {
+  envelope.onclick = () => {
     if (!incoming) return;
-    const artwork = incoming;
     envelope.disabled = true;
     envelope.classList.add('is-opening');
-    await Promise.allSettled(fold.getAnimations().map(animation => animation.finished));
-    if (!dialog.open || artwork !== incoming) return;
-    envelope.hidden = true;
-    title.textContent = '送给你的圣诞贺卡';
-    image.src = artwork;
-    image.hidden = false;
-    status.textContent = '关掉贺卡，就能装饰自己的圣诞树。';
-    find('closeShareCard').focus();
+    function reveal() {
+      clearTimeout(openingTimer);
+      fold.removeEventListener('animationend', reveal);
+      if (!isDialogOpen(dialog) || !incoming) return;
+      envelope.hidden = true;
+      title.textContent = '送给你的圣诞贺卡';
+      artwork.hidden = false;
+      status.textContent = '关掉贺卡，就能装饰自己的圣诞树。';
+      find('closeShareCard').focus();
+    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) reveal();
+    else {
+      fold.addEventListener('animationend', reveal, { once: true });
+      openingTimer = setTimeout(reveal, 520);
+    }
   };
-  find('closeShareCard').onclick = () => dialog.close();
+  find('closeShareCard').onclick = () => closeDialog(dialog);
   dialog.addEventListener('close', () => {
     incoming = null;
     const url = new URL(location.href);
-    url.hash = '';
+    url.searchParams.delete('card');
+    if (new URLSearchParams(url.hash.slice(1)).has('card')) url.hash = '';
     history.replaceState(history.state, '', url);
     find('finish').focus();
   });
   window.addEventListener('hashchange', showIncoming);
+  window.addEventListener('popstate', showIncoming);
   showIncoming();
 }

@@ -4,13 +4,19 @@ export function loadArtwork(source, onLoad){
   if(!imageCache.has(source)){
     const image=new Image();
     imageCache.set(source,image);
-    if(onLoad)image.addEventListener('load',onLoad,{once:true});
     image.src=source;
   }
-  return imageCache.get(source);
+  const image = imageCache.get(source);
+  if (onLoad && !image.complete) image.addEventListener('load', onLoad, { once:true });
+  return image;
 }
 export function drawScene(ctx,width,height,ornaments,selectedId=null,controls=false,preview=null,treeIndex=0,customTree=null){
- ctx.clearRect(0,0,width,height);const scale=width/600;
+ ctx.clearRect(0,0,width,height);
+ drawSceneBase(ctx, width, height, treeIndex, customTree);
+ drawSceneStickers(ctx, width, height, ornaments, selectedId, controls, preview);
+}
+export function drawSceneBase(ctx,width,height,treeIndex,customTree){
+ const scale=width/600;
  for(let i=0;i<34;i++){let x=(i*137+31)%width,y=(i*89+17)%height;ctx.fillStyle=`rgba(255,255,255,${.25+(i%4)*.08})`;ctx.beginPath();ctx.arc(x,y,(1+i%3)*scale,0,TAU);ctx.fill()}
  const cx=width/2, top=height*.11, base=height*.87, h=base-top, w=Math.min(width*.78,h*.82);
  // Rounded, overlapping boughs create a soft silhouette that widens toward the base.
@@ -21,7 +27,10 @@ export function drawScene(ctx,width,height,ornaments,selectedId=null,controls=fa
     const dw=image.naturalWidth*factor, dh=image.naturalHeight*factor;
     ctx.drawImage(image,cx-dw/2,base+h*.12-dh,dw,dh);
   }
- }else{ctx.fillStyle='#b87955';ctx.beginPath();ctx.roundRect(cx-w*.09,base-3*scale,w*.18,h*.12,10*scale);ctx.fill();
+ }else{ctx.fillStyle='#b87955';ctx.beginPath();
+ if (typeof ctx.roundRect === 'function') ctx.roundRect(cx-w*.09,base-3*scale,w*.18,h*.12,10*scale);
+ else ctx.rect(cx-w*.09,base-3*scale,w*.18,h*.12);
+ ctx.fill();
  const palette=treeIndex===0?['#62a879','#51996d','#408b60','#337c56','#286e4d']:['#729f75','#648c69','#557d60','#456f56','#365f4b'];const tiers=[{y:.20,r:.20,c:palette[0]},{y:.36,r:.33,c:palette[1]},{y:.54,r:.42,c:palette[2]},{y:.73,r:.50,c:palette[3]},{y:.91,r:.59,c:palette[4]}];
  tiers.forEach((t,i)=>{let yy=top+h*t.y,rx=w*t.r,ry=h*(.19+i*.014);ctx.save();ctx.shadowColor='#21513b2b';ctx.shadowBlur=12*scale;ctx.fillStyle=t.c;ctx.beginPath();ctx.ellipse(cx,yy,rx,ry,0,0,TAU);ctx.fill();ctx.restore();ctx.strokeStyle=['#a1d095','#90ca86','#80bd79','#72ad70','#659f68'][i];ctx.lineWidth=2.4*scale;ctx.beginPath();ctx.ellipse(cx,yy,rx,ry,0,Math.PI*.08,Math.PI*.92);ctx.stroke();
  // Small scallops along each bough edge.
@@ -30,6 +39,9 @@ export function drawScene(ctx,width,height,ornaments,selectedId=null,controls=fa
  // Warm twinkling garland.
  ctx.strokeStyle='#f4d58a';ctx.lineWidth=2.4*scale;ctx.globalAlpha=.9;for(let row=0;row<4;row++){let y=top+h*(.34+row*.125),rw=w*(.22+row*.07);ctx.beginPath();ctx.moveTo(cx-rw,y);ctx.quadraticCurveTo(cx,y+h*.07,cx+rw,y);ctx.stroke()}ctx.globalAlpha=1;
  ctx.font=`${Math.min(48*scale,width*.1)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('⭐',cx,top+3*scale)}
+}
+export function drawSceneStickers(ctx,width,height,ornaments,selectedId,controls,preview){
+ const scale=width/600;
  for(const o of ornaments){const x=o.x*width,y=o.y*height,size=o.size*width;drawSticker(ctx,o,x,y,size,scale);if(controls&&o.instanceId===selectedId)drawControls(ctx,o,x,y,size,scale)}
  if(preview)drawSticker(ctx,preview,preview.x*width,preview.y*height,preview.size*width,scale,.72);
 }

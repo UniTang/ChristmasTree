@@ -1,12 +1,13 @@
 import { ornamentGroups, paperPatterns, treeStyles } from '../game/catalog.js';
-import { loadArtwork } from '../render/renderer.js';
-import { exportRatios } from './image-export.js';
+import { loadArtwork } from '../render/renderer.js?v=mobile1';
+import { exportRatios } from './image-export.js?v=mobile1';
 
 const designs = new Map(ornamentGroups.filter(group => !['custom', 'paper'].includes(group.id))
   .flatMap(group => group.items.map(item => [item.id, item])));
 const treeSources = treeStyles.map(([id]) => `./assets/handdrawn/${id}-tree.png`);
 const safeImage = /^data:image\/(?:png|webp);base64,[\w+/=]+$/;
 const maxTokenLength = 32000;
+const preferredLinkLength = 1800;
 
 function inlineImage(source, maxEdge) {
   const image = loadArtwork(source);
@@ -20,7 +21,7 @@ function inlineImage(source, maxEdge) {
 
 function encode(data) {
   return btoa(Array.from(new TextEncoder().encode(JSON.stringify(data)), byte => String.fromCharCode(byte)).join(''))
-    .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 export function createCardLink(card, base = location.href) {
@@ -33,23 +34,37 @@ export function createCardLink(card, base = location.href) {
     ...[item.x, item.y, item.size, item.rotation % (Math.PI * 2)].map(value => Math.round(value * 10000))
   ]);
   const dimensions = [Math.round(card.width), Math.round(card.height)];
-  for (const maxEdge of [256, 160, 96, 64]) {
+  const url = new URL(base);
+  url.search = '';
+  url.hash = '';
+  let longToken;
+  for (const maxEdge of sketches.length ? [256, 160, 96, 64] : [256]) {
     const token = encode([1, dimensions, card.ratio, card.to, card.from, tree, ornaments,
       sketches.map(source => inlineImage(source, source === card.tree ? maxEdge : maxEdge * .65)), card.paper?.id ?? null]);
-    if (token.length <= maxTokenLength) {
-      const url = new URL(base);
-      url.hash = `card=${token}`;
+    if (url.href.length + token.length + 6 <= preferredLinkLength) {
+      url.searchParams.set('card', token);
       return url.href;
     }
+    if (token.length <= maxTokenLength && !longToken) longToken = token;
+  }
+  if (longToken) {
+    url.hash = `card=${longToken}`;
+    return url.href;
   }
   throw new Error('这张贺卡的自绘内容较多，分享链接太长。可以先保存图片分享。');
 }
 
-export function readCardLink(hash) {
-  const token = new URLSearchParams(hash.slice(1)).get('card');
+export function getCardToken(url) {
+  return url.searchParams.get('card') || new URLSearchParams(url.hash.slice(1)).get('card');
+}
+
+export function readCardLink(locationPart) {
+  const token = typeof locationPart === 'string'
+    ? new URLSearchParams(locationPart.slice(1)).get('card')
+    : getCardToken(locationPart);
   if (!token) return null;
   if (token.length > maxTokenLength || !/^[\w-]+$/.test(token)) throw new Error('Invalid card');
-  const raw = atob(token.replaceAll('-', '+').replaceAll('_', '/'));
+  const raw = atob(token.replace(/-/g, '+').replace(/_/g, '/'));
   const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, char => char.charCodeAt(0))));
   // Early links only had the two plain trees and a list of Emoji stickers.
   const legacy = [0, 1].includes(data?.tree) && Array.isArray(data.ornaments);
