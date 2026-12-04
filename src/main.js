@@ -1,15 +1,60 @@
 import { ornamentGroups, treeStyles } from './game/catalog.js';
 import { state, addOrnament, selected, removeSelected } from './game/state.js';
 import { drawScene, loadArtwork } from './render/renderer.js';
-import { exportPng } from './platform/image-export.js';
+import { drawPaper } from './render/paper.js';
+import { setupCards } from './platform/card-ui.js';
 
 const canvas=document.querySelector('#scene');
 const ctx=canvas.getContext('2d');
 const tray=document.querySelector('#tray');
 let gesture=null,preview=null;
+const backgrounds = new Map();
+const decorationHistory = new Map();
+const undoDecoration = document.querySelector('#undoDecoration');
+
+function captureDecoration() {
+  return {
+    ornaments: state.ornaments.map(item => ({ ...item })),
+    selectedId: state.selectedId,
+    paper: backgrounds.get(state.treeIndex)
+  };
+}
+
+function refreshUndoDecoration() {
+  undoDecoration.disabled = !decorationHistory.get(state.treeIndex)?.length;
+}
+
+function rememberDecoration(before = captureDecoration()) {
+  const history = decorationHistory.get(state.treeIndex) ?? [];
+  history.push(before);
+  if (history.length > 50) history.shift();
+  decorationHistory.set(state.treeIndex, history);
+  refreshUndoDecoration();
+}
+
+function restoreDecoration(before) {
+  state.ornaments = before.ornaments;
+  state.selectedId = before.selectedId;
+  if (before.paper) backgrounds.set(state.treeIndex, before.paper);
+  else backgrounds.delete(state.treeIndex);
+}
+
+undoDecoration.onclick = () => {
+  if (gesture) return;
+  const before = decorationHistory.get(state.treeIndex)?.pop();
+  if (!before) return;
+  restoreDecoration(before);
+  syncPaperButtons();
+  refreshUndoDecoration();
+  render();
+};
 
 function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);ctx.setTransform(d,0,0,d,0,0);render()}
-function render(){const r=canvas.getBoundingClientRect();drawScene(ctx,r.width,r.height,state.ornaments,state.selectedId,true,preview,state.treeIndex,state.customTrees[state.treeIndex])}
+function render(){
+  const { width, height } = canvas.getBoundingClientRect();
+  drawScene(ctx,width,height,state.ornaments,state.selectedId,true,preview,state.treeIndex,state.customTrees[state.treeIndex]);
+  drawPaper(ctx, width, height, backgrounds.get(state.treeIndex)?.image);
+}
 function point(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,nx:(e.clientX-r.left)/r.width,ny:(e.clientY-r.top)/r.height}}
 function hit(p){for(let i=state.ornaments.length-1;i>=0;i--){const o=state.ornaments[i],dx=p.x-o.x*canvas.clientWidth,dy=p.y-o.y*canvas.clientHeight,c=Math.cos(o.rotation),s=Math.sin(o.rotation),lx=dx*c+dy*s,ly=-dx*s+dy*c,h=Math.max(26,o.size*canvas.clientWidth*.64);if(Math.abs(lx)<=h+18&&Math.abs(ly)<=h+18){const near=Math.hypot(Math.abs(lx)-h,Math.abs(ly)-h)<=22,corner=near?(lx<0?(ly<0?0:2):(ly<0?1:3)):-1;return{o,corner,dx,dy}}}return null}
 const categories=document.createElement('nav');
@@ -40,19 +85,61 @@ function addCard(item){
     loadArtwork(item.image,render);
   }else card.textContent=item.emoji;
   card.onpointerdown=e=>{
-    if(e.pointerType==='mouse'&&e.button!==0)return;
+    if(gesture || (e.pointerType==='mouse'&&e.button!==0))return;
     preview={...item,x:.5,y:.55,size:.075,rotation:0};
-    gesture={kind:'new'};
+    gesture={kind:'new', pointerId:e.pointerId};
     e.preventDefault();
   };
   tray.append(card);
+}
+
+function addPaperCard(pattern) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'ornament-card paper-card';
+  button.dataset.paper = pattern?.id ?? '';
+  button.title = pattern?.label ?? '无花纹';
+  button.setAttribute('aria-label', button.title);
+  button.setAttribute('aria-pressed', pattern === backgrounds.get(state.treeIndex));
+  if (pattern) {
+    const sample = document.createElement('img');
+    sample.src = pattern.image;
+    sample.alt = '';
+    sample.loading = 'lazy';
+    button.append(sample);
+  } else button.textContent = '无花纹';
+  button.onclick = () => {
+    if (gesture || pattern === backgrounds.get(state.treeIndex)) return;
+    rememberDecoration();
+    if (pattern) {
+      backgrounds.set(state.treeIndex, pattern);
+      loadArtwork(pattern.image, render);
+    } else backgrounds.delete(state.treeIndex);
+    syncPaperButtons();
+    render();
+  };
+  tray.append(button);
+}
+
+function syncPaperButtons() {
+  if (activeGroup !== 'paper') return;
+  const paperId = backgrounds.get(state.treeIndex)?.id ?? '';
+  for (const swatch of tray.children) {
+    swatch.setAttribute('aria-pressed', swatch.dataset.paper === paperId);
+  }
 }
 
 function selectGroup(id){
   activeGroup=id;
   for(const button of categories.children)button.setAttribute('aria-pressed',button.dataset.group===id);
   tray.replaceChildren();
-  ornamentGroups.find(group=>group.id===id).items.forEach(addCard);
+  const { items } = ornamentGroups.find(group=>group.id===id);
+  if (id === 'paper') {
+    const style = treeStyles[state.treeIndex]?.[0];
+    addPaperCard();
+    items.filter(item => item.style === style).forEach(addPaperCard);
+    items.filter(item => item.style !== style).forEach(addPaperCard);
+  } else items.forEach(addCard);
   tray.scrollLeft=0;
 }
 
@@ -67,47 +154,237 @@ for(const group of ornamentGroups){
 selectGroup(activeGroup);
 loadArtwork(state.customTrees[0],render);
 
-canvas.onpointerdown=e=>{const p=point(e),found=hit(p),wasSelected=found&&state.selectedId===found.o.instanceId;state.selectedId=found?.o.instanceId??null;if(found){const o=found.o;if(wasSelected&&found.corner===0){const copy=addOrnament(o,.5,.55);Object.assign(copy,{...o,instanceId:copy.instanceId,x:o.x+.02,y:o.y+.02});render();return}if(wasSelected&&found.corner===3){removeSelected();render();return}if(wasSelected&&found.corner===1)gesture={kind:'rotate',o,angle:Math.atan2(found.dy,found.dx),rotation:o.rotation};else if(wasSelected&&found.corner===2)gesture={kind:'scale',o,distance:Math.hypot(found.dx,found.dy),size:o.size};else gesture={kind:'move',o,dx:p.nx-o.x,dy:p.ny-o.y}}render();canvas.setPointerCapture(e.pointerId)};
-window.addEventListener('pointermove',e=>{if(!gesture)return;const p=point(e);if(gesture.kind==='new'){preview.x=p.nx;preview.y=p.ny}else if(gesture.kind==='move'){gesture.o.x=p.nx-gesture.dx;gesture.o.y=p.ny-gesture.dy}else{const dx=p.x-gesture.o.x*canvas.clientWidth,dy=p.y-gesture.o.y*canvas.clientHeight;if(gesture.kind==='rotate')gesture.o.rotation=gesture.rotation+Math.atan2(dy,dx)-gesture.angle;if(gesture.kind==='scale')gesture.o.size=Math.max(.035,Math.min(.22,gesture.size*Math.hypot(dx,dy)/Math.max(gesture.distance,1)))}render()});
-window.addEventListener('pointerup',e=>{if(gesture?.kind==='new'&&preview){const p=point(e);if(p.ny>.03&&p.ny<.94)addOrnament(preview,p.nx,p.ny);preview=null}gesture=null;render()});
+canvas.onpointerdown = event => {
+  if (gesture || (event.pointerType === 'mouse' && event.button !== 0)) return;
+  const press = point(event);
+  const found = hit(press);
+  const before = captureDecoration();
+  state.selectedId = found?.o.instanceId ?? null;
+  if (!found) {
+    render();
+    return;
+  }
+  const { o: ornament, dx, dy } = found;
+  const corner = before.selectedId === ornament.instanceId ? found.corner : -1;
+  if (corner === 0 || corner === 3) {
+    rememberDecoration(before);
+    if (corner === 3) removeSelected();
+    else {
+      const copy = addOrnament(ornament, ornament.x + .02, ornament.y + .02);
+      Object.assign(copy, { ...ornament, instanceId: copy.instanceId, x:copy.x, y:copy.y });
+    }
+  } else {
+    const initial = { ...ornament };
+    const kind = corner === 1 ? 'rotate' : corner === 2 ? 'scale' : 'move';
+    gesture = {
+      kind, ornament, before, initial, pointerId: event.pointerId,
+      angle: Math.atan2(dy, dx), distance: Math.max(Math.hypot(dx, dy), 1),
+      offsetX: press.nx - ornament.x, offsetY: press.ny - ornament.y
+    };
+    canvas.setPointerCapture(event.pointerId);
+  }
+  render();
+};
+
+window.addEventListener('pointermove', event => {
+  if (event.pointerId !== gesture?.pointerId) return;
+  const moved = point(event);
+  const { kind, ornament, initial } = gesture;
+  if (kind === 'new') {
+    preview.x = moved.nx;
+    preview.y = moved.ny;
+  } else if (kind === 'move') {
+    ornament.x = moved.nx - gesture.offsetX;
+    ornament.y = moved.ny - gesture.offsetY;
+  } else {
+    const dx = moved.x - ornament.x * canvas.clientWidth;
+    const dy = moved.y - ornament.y * canvas.clientHeight;
+    if (kind === 'rotate') ornament.rotation = initial.rotation + Math.atan2(dy, dx) - gesture.angle;
+    else ornament.size = Math.max(.035, Math.min(.22, initial.size * Math.hypot(dx, dy) / gesture.distance));
+  }
+  render();
+});
+
+window.addEventListener('pointerup', event => {
+  if (event.pointerId !== gesture?.pointerId) return;
+  if (gesture.kind === 'new') {
+    const { nx, ny } = point(event);
+    if (nx >= 0 && nx <= 1 && ny > .03 && ny < .94) {
+      rememberDecoration();
+      addOrnament(preview, nx, ny);
+    }
+  } else if (['x', 'y', 'size', 'rotation'].some(key => gesture.ornament[key] !== gesture.initial[key])) {
+    rememberDecoration(gesture.before);
+  }
+  preview = gesture = null;
+  render();
+});
+
+window.addEventListener('pointercancel', event => {
+  if (event.pointerId !== gesture?.pointerId) return;
+  if (gesture.before) restoreDecoration(gesture.before);
+  preview = gesture = null;
+  render();
+});
 function switchTree(direction){
+  if (gesture) return;
   state.treeIndex=(state.treeIndex+direction+state.trees.length)%state.trees.length;
   state.selectedId=null;
   const source=state.customTrees[state.treeIndex];
   if(source)loadArtwork(source,render);
   selectGroup(treeStyles[state.treeIndex]?.[0]||'emoji');
+  refreshUndoDecoration();
   render();
 }
-document.querySelector('#prevTree').onclick=()=>switchTree(-1);document.querySelector('#nextTree').onclick=()=>switchTree(1);window.addEventListener('keydown',e=>{if((e.key==='Delete'||e.key==='Backspace')&&selected()){removeSelected();render()}});
-
-const drawDialog=document.querySelector('#drawDialog'),drawCanvas=document.querySelector('#drawCanvas'),drawContext=drawCanvas.getContext('2d');let drawing=false,drawMode='ornament',brush='fine';
-function beginDrawing(mode){drawMode=mode;document.querySelector('#drawTitle').textContent=mode==='tree'?'画颗树':'画个装饰';drawContext.clearRect(0,0,drawCanvas.width,drawCanvas.height);drawDialog.showModal()}
-function paint(e,start=false){const r=drawCanvas.getBoundingClientRect(),x=(e.clientX-r.left)*drawCanvas.width/r.width,y=(e.clientY-r.top)*drawCanvas.height/r.height,color=document.querySelector('#drawColor').value;if(start){drawContext.beginPath();drawContext.moveTo(x,y);return}drawContext.strokeStyle=color;drawContext.globalAlpha=brush==='soft'?.42:1;drawContext.lineWidth=brush==='fine'?5:brush==='soft'?18:7;drawContext.lineCap='round';drawContext.lineTo(x,y);drawContext.stroke();if(brush==='sparkle'){drawContext.fillStyle=color;for(let i=0;i<4;i++){const a=Math.random()*Math.PI*2,d=4+Math.random()*11;drawContext.beginPath();drawContext.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,1.5,0,Math.PI*2);drawContext.fill()}}drawContext.globalAlpha=1}
-drawCanvas.onpointerdown=e=>{drawing=true;drawCanvas.setPointerCapture(e.pointerId);paint(e,true)};drawCanvas.onpointermove=e=>{if(drawing)paint(e)};drawCanvas.onpointerup=()=>drawing=false;
-document.querySelectorAll('[data-brush]').forEach(button=>button.onclick=()=>{brush=button.dataset.brush;document.querySelectorAll('[data-brush]').forEach(item=>item.classList.toggle('active',item===button))});
-document.querySelector('#drawOpen').onclick=()=>beginDrawing('ornament');document.querySelector('#drawTreeOpen').onclick=()=>beginDrawing('tree');document.querySelector('#clearDrawing').onclick=()=>drawContext.clearRect(0,0,drawCanvas.width,drawCanvas.height);document.querySelector('#saveDrawing').onclick=()=>{const image=drawCanvas.toDataURL('image/png');if(drawMode==='tree'){state.trees.push([]);state.customTrees.push(image);state.treeIndex=state.trees.length-1;state.selectedId=null}else{const item={id:`custom-${Date.now()}`,image,emoji:'🎨'};ornamentGroups.at(-1).items.push(item);selectGroup('custom')}loadArtwork(image,render);drawDialog.close()};document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>document.querySelector(`#${b.dataset.close}`).close());
-
-const result=document.querySelector('#result');function makeExport(){const url=exportPng(canvas,state.ornaments,state.treeIndex,document.querySelector('#exportRatio').value,[document.querySelector('#yourName').value],state.customTrees[state.treeIndex]);document.querySelector('#preview').src=url;document.querySelector('#download').href=url}document.querySelector('#finish').onclick=()=>{document.querySelector('#shareLink').textContent='分享链接';result.showModal();makeExport()};['exportRatio','yourName'].forEach(id=>document.querySelector(`#${id}`).addEventListener('input',makeExport));document.querySelector('#close').onclick=()=>result.close();
-
-function decodeShareState(value){try{const padded=value.replaceAll('-','+').replaceAll('_','/')+'==='.slice((value.length+3)%4);return JSON.parse(decodeURIComponent(escape(atob(padded))))}catch{return null}}
-async function shareLink(){
-  const link='https://unitang.github.io/ChristmasTree/';
-  const button=document.querySelector('#shareLink');
-  try {
-    await navigator.clipboard.writeText(link);
-  } catch {
-    const field=document.createElement('textarea');
-    field.value=link;
-    result.append(field);
-    field.select();
-    let copied=false;
-    try { copied=document.execCommand('copy'); } catch {}
-    field.remove();
-    if(!copied){window.prompt('请复制游戏链接',link);return}
+document.querySelector('#prevTree').onclick=()=>switchTree(-1);
+document.querySelector('#nextTree').onclick=()=>switchTree(1);
+window.addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]') || e.target.matches?.('input, textarea, [contenteditable]')) return;
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selected() && !gesture) {
+    rememberDecoration();
+    removeSelected();
+    render();
   }
-  button.textContent='已复制';
+});
+
+const drawDialog = document.querySelector('#drawDialog');
+const drawCanvas = document.querySelector('#drawCanvas');
+const drawContext = drawCanvas.getContext('2d', { willReadFrequently: true });
+const undoDrawing = document.querySelector('#undoDrawing');
+const drawingHistory = [];
+let stroke = null;
+let hasInk = false;
+let drawMode = 'ornament';
+let brush = 'fine';
+
+function rememberDrawing() {
+  drawingHistory.push({
+    ink: drawContext.getImageData(0, 0, drawCanvas.width, drawCanvas.height),
+    hasInk
+  });
+  if (drawingHistory.length > 40) drawingHistory.shift();
+  undoDrawing.disabled = false;
 }
-document.querySelector('#shareLink').onclick=shareLink;
-function showSharedCard(){const token=new URLSearchParams(location.hash.slice(1)).get('card'),shared=token&&decodeShareState(token);if(!shared)return;const sharedCanvas=document.querySelector('#sharedScene');drawScene(sharedCanvas.getContext('2d'),sharedCanvas.width,sharedCanvas.height,shared.ornaments,null,false,null,shared.tree||0,null);document.querySelector('#shareCard').showModal()}
-document.querySelector('#closeShareCard').onclick=()=>document.querySelector('#shareCard').close();
-showSharedCard();new ResizeObserver(resize).observe(canvas);resize();
+
+function clearDrawing() {
+  drawContext.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+  hasInk = false;
+}
+
+function beginDrawing(mode) {
+  drawMode = mode;
+  document.querySelector('#drawTitle').textContent = mode === 'tree' ? '画颗树' : '画个装饰';
+  drawingHistory.length = 0;
+  stroke = null;
+  undoDrawing.disabled = true;
+  clearDrawing();
+  drawDialog.showModal();
+}
+
+function drawingPoint(event) {
+  const rect = drawCanvas.getBoundingClientRect();
+  return {
+    x: (event.clientX - rect.left) * drawCanvas.width / rect.width,
+    y: (event.clientY - rect.top) * drawCanvas.height / rect.height
+  };
+}
+
+function paint(next) {
+  const { x, y } = next;
+  drawContext.save();
+  drawContext.strokeStyle = drawContext.fillStyle = stroke.color;
+  drawContext.globalAlpha = stroke.brush === 'soft' ? .42 : 1;
+  drawContext.lineWidth = stroke.brush === 'fine' ? 5 : stroke.brush === 'soft' ? 18 : 7;
+  drawContext.lineCap = 'round';
+  drawContext.beginPath();
+  if (stroke.last) {
+    drawContext.moveTo(stroke.last.x, stroke.last.y);
+    drawContext.lineTo(x, y);
+    drawContext.stroke();
+  } else {
+    drawContext.arc(x, y, drawContext.lineWidth / 2, 0, Math.PI * 2);
+    drawContext.fill();
+  }
+  if (stroke.brush === 'sparkle') {
+    for (let i = 0; i < 4; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const radius = 4 + Math.random() * 11;
+      drawContext.beginPath();
+      drawContext.arc(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius, 1.5, 0, Math.PI * 2);
+      drawContext.fill();
+    }
+  }
+  drawContext.restore();
+  stroke.last = next;
+  hasInk = true;
+}
+
+drawCanvas.onpointerdown = event => {
+  if (stroke || (event.pointerType === 'mouse' && event.button !== 0)) return;
+  rememberDrawing();
+  stroke = { pointerId: event.pointerId, color: document.querySelector('#drawColor').value, brush };
+  drawCanvas.setPointerCapture(event.pointerId);
+  paint(drawingPoint(event));
+};
+drawCanvas.onpointermove = event => {
+  if (event.pointerId === stroke?.pointerId) paint(drawingPoint(event));
+};
+function endStroke(event) {
+  if (event.pointerId === stroke?.pointerId) stroke = null;
+}
+drawCanvas.onpointerup = drawCanvas.onpointercancel = drawCanvas.onlostpointercapture = endStroke;
+
+undoDrawing.onclick = () => {
+  if (stroke) return;
+  const previous = drawingHistory.pop();
+  if (!previous) return;
+  drawContext.putImageData(previous.ink, 0, 0);
+  hasInk = previous.hasInk;
+  undoDrawing.disabled = drawingHistory.length === 0;
+};
+document.querySelector('#clearDrawing').onclick = () => {
+  if (stroke || !hasInk) return;
+  rememberDrawing();
+  clearDrawing();
+};
+const brushButtons = document.querySelectorAll('[data-brush]');
+for (const button of brushButtons) {
+  button.onclick = () => {
+    brush = button.dataset.brush;
+    for (const item of brushButtons) item.classList.toggle('active', item === button);
+  };
+}
+document.querySelector('#drawOpen').onclick = () => beginDrawing('ornament');
+document.querySelector('#drawTreeOpen').onclick = () => beginDrawing('tree');
+document.querySelector('#saveDrawing').onclick = () => {
+  if (stroke) return;
+  const image = drawCanvas.toDataURL('image/png');
+  if (drawMode === 'tree') {
+    state.trees.push([]);
+    state.customTrees.push(image);
+    state.treeIndex = state.trees.length - 1;
+    state.selectedId = null;
+    refreshUndoDecoration();
+  } else {
+    ornamentGroups.find(group => group.id === 'custom').items.push({ id: `custom-${Date.now()}`, image, emoji: '🎨' });
+    selectGroup('custom');
+  }
+  loadArtwork(image, render);
+  render();
+  drawDialog.close();
+};
+for (const button of document.querySelectorAll('[data-close]')) {
+  button.onclick = () => document.getElementById(button.dataset.close).close();
+}
+
+setupCards(() => {
+  const { width, height } = canvas.getBoundingClientRect();
+  return {
+    width, height, treeIndex: state.treeIndex,
+    tree: state.customTrees[state.treeIndex],
+    paper: backgrounds.get(state.treeIndex),
+    ornaments: state.ornaments.map(ornament => ({ ...ornament }))
+  };
+});
+new ResizeObserver(resize).observe(canvas);
+resize();

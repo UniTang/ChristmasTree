@@ -1,0 +1,87 @@
+import { ornamentGroups, paperPatterns, treeStyles } from '../game/catalog.js';
+import { loadArtwork } from '../render/renderer.js';
+import { exportRatios } from './image-export.js';
+
+const designs = new Map(ornamentGroups.filter(group => !['custom', 'paper'].includes(group.id))
+  .flatMap(group => group.items.map(item => [item.id, item])));
+const treeSources = treeStyles.map(([id]) => `./assets/handdrawn/${id}-tree.png`);
+const safeImage = /^data:image\/(?:png|webp);base64,[\w+/=]+$/;
+const maxTokenLength = 32000;
+
+function inlineImage(source, maxEdge) {
+  const image = loadArtwork(source);
+  const scale = Math.min(1, maxEdge / Math.max(image.naturalWidth, image.naturalHeight));
+  const thumbnail = document.createElement('canvas');
+  thumbnail.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  thumbnail.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  thumbnail.getContext('2d').drawImage(image, 0, 0, thumbnail.width, thumbnail.height);
+  return thumbnail.toDataURL('image/webp', .78);
+}
+
+function encode(data) {
+  return btoa(Array.from(new TextEncoder().encode(JSON.stringify(data)), byte => String.fromCharCode(byte)).join(''))
+    .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+
+export function createCardLink(card, base = location.href) {
+  const sketches = [...new Set([card.tree, ...card.ornaments.map(item => item.image)]
+    .filter(source => source?.startsWith('data:image/')))];
+  const builtinTree = treeSources.indexOf(card.tree);
+  const tree = builtinTree >= 0 ? builtinTree : card.tree ? ['sketch', sketches.indexOf(card.tree)] : card.treeIndex;
+  const ornaments = card.ornaments.map(item => [
+    designs.has(item.type) ? item.type : sketches.indexOf(item.image),
+    ...[item.x, item.y, item.size, item.rotation % (Math.PI * 2)].map(value => Math.round(value * 10000))
+  ]);
+  const dimensions = [Math.round(card.width), Math.round(card.height)];
+  for (const maxEdge of [256, 160, 96, 64]) {
+    const token = encode([1, dimensions, card.ratio, card.to, card.from, tree, ornaments,
+      sketches.map(source => inlineImage(source, source === card.tree ? maxEdge : maxEdge * .65)), card.paper?.id ?? null]);
+    if (token.length <= maxTokenLength) {
+      const url = new URL(base);
+      url.hash = `card=${token}`;
+      return url.href;
+    }
+  }
+  throw new Error('这张贺卡的自绘内容较多，分享链接太长。可以先保存图片分享。');
+}
+
+export function readCardLink(hash) {
+  const token = new URLSearchParams(hash.slice(1)).get('card');
+  if (!token) return null;
+  if (token.length > maxTokenLength || !/^[\w-]+$/.test(token)) throw new Error('Invalid card');
+  const raw = atob(token.replaceAll('-', '+').replaceAll('_', '/'));
+  const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, char => char.charCodeAt(0))));
+  // Early links only had the two plain trees and a list of Emoji stickers.
+  const legacy = [0, 1].includes(data?.tree) && Array.isArray(data.ornaments);
+  const card = legacy ? [1, [600, 800], '3:4', '', '', treeSources.length + data.tree,
+    data.ornaments.map(item => [item.type, ...[item.x, item.y, item.size, item.rotation].map(value => Math.round(value * 10000))]), []] : data;
+  if (!Array.isArray(card) || card[0] !== 1) throw new Error('Unknown card format');
+  const [, dimensions, ratio, to, from, tree, ornaments, sketches, paperId] = card;
+  const [width, height] = dimensions;
+  if (![width, height].every(value => Number.isInteger(value) && value > 0 && value <= 5000)
+    || !exportRatios.includes(ratio)
+    || ![to, from].every(value => typeof value === 'string' && value.length <= 32)
+    || !Array.isArray(ornaments) || !Array.isArray(sketches)
+    || !sketches.every(value => typeof value === 'string' && safeImage.test(value))) {
+    throw new Error('Invalid card');
+  }
+  let treeSource;
+  let treeIndex = 0;
+  if (Array.isArray(tree) && tree[0] === 'sketch' && sketches[tree[1]]) treeSource = sketches[tree[1]];
+  else if (Number.isInteger(tree) && tree >= 0 && tree <= treeSources.length + 1) {
+    treeSource = treeSources[tree];
+    treeIndex = tree;
+  } else throw new Error('Invalid tree');
+
+  const stickers = ornaments.map(([id, ...numbers]) => {
+    const design = typeof id === 'string' ? designs.get(id) : sketches[id] && { image: sketches[id] };
+    if (!design || numbers.length !== 4 || !numbers.every(value => Number.isInteger(value) && Math.abs(value) < 100000)) {
+      throw new Error('Invalid ornament');
+    }
+    const [x, y, size, rotation] = numbers.map(value => value / 10000);
+    if (size <= 0 || size > 1) throw new Error('Invalid ornament size');
+    return { ...design, x, y, size, rotation };
+  });
+  const paper = paperPatterns.find(pattern => pattern.id === paperId);
+  return { width, height, ratio, to, from, tree: treeSource, treeIndex, ornaments: stickers, paper };
+}

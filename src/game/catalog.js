@@ -14,6 +14,20 @@ export const treeStyles = [
 ];
 
 const ornamentNames = ['红彩灯', '黄彩灯', '红袜子', '绿袜子', '蓝袜子', '礼物盒', '铃铛', '小雪人', '姜饼屋'];
+const patternNames = [
+  ['松枝', '红果', '飘雪', '小松树'],
+  ['雪团', '松枝', '星芒', '红点'],
+  ['圆点', '圆角三角', '菱星', '弧纹'],
+  ['薄雪', '松针', '红点', '花十字'],
+  ['卷针', '墨点', '弯月', '尖菱'],
+  ['雪花', '小松树', '珠十字', '三珠'],
+  ['三角片', '菱形片', '冰十字', '霜晶']
+];
+export const paperPatterns = treeStyles.flatMap(([style, name], index) =>
+  patternNames[index].map((pattern, position) => {
+    const id = `${style}-${position + 1}`;
+    return { id, style, label: `${name} · ${pattern}`, image: `./assets/patterns/${id}.jpg` };
+  }));
 export const ornamentGroups = [
   ...treeStyles.map(([id, name]) => ({
     id, name,
@@ -23,5 +37,6 @@ export const ornamentGroups = [
     }))
   })),
   { id: 'emoji', name: 'Emoji', items: catalog },
+  { id: 'paper', name: '背景', items: paperPatterns },
   { id: 'custom', name: '自绘', items: [] }
 ];

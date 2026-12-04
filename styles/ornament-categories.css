@@ -33,3 +33,19 @@
   background-repeat: no-repeat;
   pointer-events: none;
 }
+
+.paper-card {
+  color: #49634b;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.paper-card img {
+  border-radius: 9px;
+  object-fit: cover;
+}
+
+.paper-card[aria-pressed="true"] {
+  border: 2px solid #49634b;
+}

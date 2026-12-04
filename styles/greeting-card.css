@@ -1,0 +1,131 @@
+#result,
+#shareCard,
+#savePictureDialog {
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+#undoDecoration {
+  min-height: 32px;
+  padding-inline: 10px;
+  font-size: 12px;
+}
+
+#undoDecoration:disabled, #undoDrawing:disabled, #result button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+#result h2, #shareCard h2, #savePictureDialog h2 {
+  padding-inline: 22px;
+}
+
+#result .export-options {
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+}
+
+#result .export-options label:first-child {
+  grid-column: 1 / -1;
+}
+
+#result .export-options label small {
+  margin-inline-start: 4px;
+}
+
+#result input, #result select {
+  font-size: 16px;
+}
+
+#result #copiedLink {
+  max-width: 100%;
+  margin-top: 8px;
+}
+
+#result #preview {
+  width: auto;
+  max-width: 100%;
+  max-height: 38dvh;
+}
+
+#savePictureDialog img, #shareCard img {
+  width: auto;
+  max-width: 100%;
+  max-height: 65dvh;
+}
+
+#shareCard [hidden], #result [hidden] {
+  display: none;
+}
+
+#shareCard[open] {
+  overflow-y: auto;
+  animation: none;
+}
+
+.envelope {
+  position: relative;
+  isolation: isolate;
+  width: min(240px, 85%);
+  aspect-ratio: 3 / 2;
+  margin: 24px auto 8px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(to bottom right, #edc9b9, #d78c75);
+  perspective: 600px;
+  box-shadow: 0 12px 22px #855d4c30;
+  cursor: pointer;
+}
+
+.envelope::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #e5ac96;
+  clip-path: polygon(0 100%, 50% 43%, 100% 100%);
+  content: "";
+}
+
+.envelope-fold {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 30%;
+  border-radius: 10px 10px 0 0;
+  background: #f7e1d5;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: top;
+}
+
+.envelope-seal {
+  position: absolute;
+  z-index: 2;
+  top: 56%;
+  left: 50%;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #ffe3b2;
+  background: #a85243;
+  transform: translateX(-50%);
+}
+
+.envelope.is-opening .envelope-fold { animation: open-envelope .48s ease-in-out both; }
+.envelope.is-opening .envelope-seal { opacity: 0; transition: opacity .18s; }
+#sharedCardImage:not([hidden]) { animation: reveal-greeting .36s ease-out both; }
+
+@keyframes open-envelope { to { transform: rotateX(165deg); } }
+@keyframes reveal-greeting { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .envelope.is-opening .envelope-fold, #sharedCardImage:not([hidden]) { animation: none; }
+}
