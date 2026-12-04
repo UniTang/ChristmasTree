@@ -43,7 +43,11 @@ function drawSticker(ctx,o,x,y,size,scale,alpha=1){
   if(o.image){
     const image=loadArtwork(o.image);
     if(image.naturalWidth){
-      if(o.cell===undefined)ctx.drawImage(image,-size/2,-size/2,size,size);
+      if(o.cell===undefined){
+        const factor = size / Math.max(image.naturalWidth, image.naturalHeight);
+        const w = image.naturalWidth * factor, h = image.naturalHeight * factor;
+        ctx.drawImage(image,-w/2,-h/2,w,h);
+      }
       else{
         const w=image.naturalWidth/3,h=image.naturalHeight/3;
         ctx.drawImage(image,(o.cell%3)*w,Math.floor(o.cell/3)*h,w,h,-size/2,-size/2,size,size);

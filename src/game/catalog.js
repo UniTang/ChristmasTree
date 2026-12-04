@@ -28,6 +28,13 @@ export const paperPatterns = treeStyles.flatMap(([style, name], index) =>
     const id = `${style}-${position + 1}`;
     return { id, style, label: `${name} · ${pattern}`, image: `./assets/patterns/${id}.jpg` };
   }));
+const stars = treeStyles.flatMap(([style, name]) =>
+  ['金五角星', '金八芒星'].map((shape, position) => ({
+    id: `star-${style}-${position + 1}`,
+    style,
+    label: `${name} · ${shape}`,
+    image: `./assets/stars/${style}-${position + 1}.png`
+  })));
 export const ornamentGroups = [
   ...treeStyles.map(([id, name]) => ({
     id, name,
@@ -37,6 +44,7 @@ export const ornamentGroups = [
     }))
   })),
   { id: 'emoji', name: 'Emoji', items: catalog },
+  { id: 'stars', name: '星星', items: stars },
   { id: 'paper', name: '背景', items: paperPatterns },
   { id: 'custom', name: '自绘', items: [] }
 ];

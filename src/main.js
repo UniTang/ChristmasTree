@@ -73,7 +73,7 @@ function addCard(item){
     if(item.cell===undefined){
       const image=document.createElement('img');
       image.src=item.image;
-      image.alt='自绘装饰';
+      image.alt=item.label || '自绘装饰';
       icon.append(image);
     }else{
       icon.className='ornament-sprite';
@@ -134,11 +134,12 @@ function selectGroup(id){
   for(const button of categories.children)button.setAttribute('aria-pressed',button.dataset.group===id);
   tray.replaceChildren();
   const { items } = ornamentGroups.find(group=>group.id===id);
-  if (id === 'paper') {
+  if (id === 'paper' || id === 'stars') {
     const style = treeStyles[state.treeIndex]?.[0];
-    addPaperCard();
-    items.filter(item => item.style === style).forEach(addPaperCard);
-    items.filter(item => item.style !== style).forEach(addPaperCard);
+    const addItem = id === 'paper' ? addPaperCard : addCard;
+    if (id === 'paper') addPaperCard();
+    items.filter(item => item.style === style).forEach(addItem);
+    items.filter(item => item.style !== style).forEach(addItem);
   } else items.forEach(addCard);
   tray.scrollLeft=0;
 }
