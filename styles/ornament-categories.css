@@ -26,9 +26,12 @@
 }
 
 .ornament-sprite {
-  display: block;
+  display: grid;
+  place-items: center;
   width: 44px;
   height: 44px;
+  color: #819279;
+  font-size: 16px;
   background-size: 300% 300%;
   background-repeat: no-repeat;
   pointer-events: none;

@@ -1,5 +1,5 @@
-import { imageForSaving, prepareArtwork, renderCard } from './image-export.js?v=mobile2';
-import { createCardLink, getCardToken, readCardLink } from './card-link.js?v=mobile2';
+import { imageForSaving, prepareArtwork, renderCard } from './image-export.js?v=mobile3';
+import { createCardLink, getCardToken, readCardLink } from './card-link.js?v=mobile3';
 import { closeDialog, isDialogOpen, showDialog } from './dialog.js?v=mobile2';
 
 const find = id => document.getElementById(id);
@@ -49,7 +49,8 @@ export function setupCards(getScene) {
     setStatus('正在准备作品…');
     showDialog(result);
     try {
-      await prepareArtwork(nextScene);
+      const missing = await prepareArtwork(nextScene);
+      if (missing.length) throw new Error('Some artwork is unavailable');
       if (!isDialogOpen(result) || request !== openCount) return;
       scene = nextScene;
       preview.hidden = false;
@@ -57,7 +58,7 @@ export function setupCards(getScene) {
       setStatus();
       updatePreview();
     } catch {
-      if (isDialogOpen(result) && request === openCount) setStatus('有素材没加载成功，请刷新网页后再试。');
+      if (isDialogOpen(result) && request === openCount) setStatus('有素材没加载成功。关掉窗口，再点一次完成作品即可重试。');
     }
   };
   find('close').onclick = () => closeDialog(result);
@@ -145,6 +146,7 @@ function setupIncomingCard() {
   const status = find('greetingStatus');
   const artwork = find('sharedCardImage');
   const title = find('greetingTitle');
+  const retry = find('retryShareCard');
   let incoming = null;
   let pendingArtwork = null;
   let incomingRequest = 0;
@@ -156,6 +158,7 @@ function setupIncomingCard() {
     incomingRequest += 1;
     incoming = null;
     pendingArtwork = null;
+    retry.hidden = true;
     artwork.hidden = true;
     envelope.hidden = false;
     envelope.disabled = true;
@@ -166,7 +169,7 @@ function setupIncomingCard() {
     try {
       incoming = readCardLink(url);
       if (!incoming) throw new Error('Empty card');
-      pendingArtwork = prepareArtwork(incoming).then(() => true, () => false);
+      pendingArtwork = prepareArtwork(incoming);
       status.textContent = '点击信封打开贺卡。';
       envelope.disabled = false;
       envelope.focus({ preventScroll: true });
@@ -175,6 +178,30 @@ function setupIncomingCard() {
       status.textContent = '贺卡链接不完整，请让朋友重新复制分享链接。关掉窗口后可以开始装饰自己的树。';
     }
   }
+
+  async function completeArtwork(card, request, loading) {
+    const stillOpen = () => isDialogOpen(dialog) && request === incomingRequest;
+    try {
+      const missing = await loading;
+      if (!stillOpen()) return;
+      renderCard(card, 768, artwork);
+      status.textContent = missing.length
+        ? '部分原图暂时没加载好，可以再试一次。'
+        : '关掉贺卡，就能装饰自己的圣诞树。';
+      retry.hidden = missing.length === 0;
+    } catch {
+      if (!stillOpen()) return;
+      status.textContent = '贺卡图片暂时无法显示，可以再试一次。';
+      retry.hidden = false;
+    }
+  }
+
+  retry.onclick = () => {
+    if (!incoming) return;
+    retry.hidden = true;
+    status.textContent = '正在重新加载贺卡原图…';
+    completeArtwork(incoming, incomingRequest, prepareArtwork(incoming));
+  };
 
   envelope.onclick = async () => {
     if (!incoming) return;
@@ -194,17 +221,17 @@ function setupIncomingCard() {
         const timer = setTimeout(end, 520);
         fold.addEventListener('animationend', end, { once: true });
       });
-    const loading = pendingArtwork ?? prepareArtwork(card).then(() => true, () => false);
-    const [ready] = await Promise.all([loading, animation]);
+    const loading = pendingArtwork ?? prepareArtwork(card);
+    await animation;
     if (!isDialogOpen(dialog) || request !== incomingRequest) return;
     try {
-      if (!ready) throw new Error('Artwork could not load');
       renderCard(card, 768, artwork);
       envelope.hidden = true;
       title.textContent = '送给你的圣诞贺卡';
       artwork.hidden = false;
-      status.textContent = '关掉贺卡，就能装饰自己的圣诞树。';
+      status.textContent = '正在补齐贺卡原图…';
       find('closeShareCard').focus();
+      completeArtwork(card, request, loading);
     } catch {
       pendingArtwork = null;
       envelope.classList.remove('is-opening');

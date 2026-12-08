@@ -1,9 +1,10 @@
 import { ornamentGroups, treeStyles } from './game/catalog.js?v=stickers1';
 import { cutoutThumbnails } from './game/cutout-catalog.js';
 import { state, addOrnament, selected, removeSelected } from './game/state.js?v=stickers1';
-import { artworkSource, drawSceneBase, drawSceneStickers, loadArtwork } from './render/renderer.js?v=mobile2';
-import { drawPaper } from './render/paper.js?v=mobile2';
-import { setupCards } from './platform/card-ui.js?v=mobile2';
+import { loadArtwork, waitForArtwork } from './render/artwork.js';
+import { drawSceneBase, drawSceneStickers } from './render/renderer.js?v=mobile3';
+import { drawPaper } from './render/paper.js?v=mobile3';
+import { setupCards } from './platform/card-ui.js?v=mobile3';
 import { closeDialog, showDialog } from './platform/dialog.js?v=mobile2';
 
 const canvas=document.querySelector('#scene');
@@ -104,6 +105,17 @@ categories.setAttribute('aria-label','装饰品分类');
 tray.before(categories);
 let activeGroup=ornamentGroups[0].id;
 
+function paintSprite(icon, source) {
+  icon.className = 'ornament-sprite';
+  icon.textContent = '✦';
+  const show = image => {
+    icon.style.backgroundImage = `url("${image.src}")`;
+    icon.textContent = '';
+  };
+  const image = loadArtwork(source, show);
+  if (image.naturalWidth) show(image);
+}
+
 function addCard(item){
   const card=document.createElement('button');
   card.className='ornament-card';
@@ -115,20 +127,18 @@ function addCard(item){
       const { image, columns, rows } = cutoutThumbnails;
       const column = item.thumbnail % columns;
       const row = Math.floor(item.thumbnail / columns);
-      icon.className = 'ornament-sprite';
-      icon.style.backgroundImage = `url("${artworkSource(image)}")`;
+      paintSprite(icon, image);
       icon.style.backgroundSize = `${columns * 100}% ${rows * 100}%`;
       icon.style.backgroundPosition = `${column / (columns - 1) * 100}% ${row / (rows - 1) * 100}%`;
       card.setAttribute('aria-label', item.label);
     } else if(item.cell===undefined){
       const image=document.createElement('img');
-      image.src=artworkSource(item.image);
+      image.src=item.image;
       image.loading='lazy';
       image.alt=item.label || '自绘装饰';
       icon.append(image);
     }else{
-      icon.className='ornament-sprite';
-      icon.style.backgroundImage=`url("${artworkSource(item.image)}")`;
+      paintSprite(icon, item.image);
       icon.style.backgroundPosition=`${item.cell%3*50}% ${Math.floor(item.cell/3)*50}%`;
       card.setAttribute('aria-label',item.label);
     }
@@ -205,6 +215,7 @@ for(const group of ornamentGroups){
 }
 selectGroup(activeGroup);
 loadArtwork(state.customTrees[0],render);
+loadArtwork(cutoutThumbnails.image, render);
 
 canvas.onpointerdown = event => {
   if (gesture || (event.pointerType === 'mouse' && event.button !== 0)) return;
@@ -283,7 +294,7 @@ function switchTree(direction){
   state.treeIndex=(state.treeIndex+direction+state.trees.length)%state.trees.length;
   state.selectedId=null;
   const source=state.customTrees[state.treeIndex];
-  if(source)loadArtwork(source,render);
+  if (source) waitForArtwork(source).then(render);
   if (activeGroup === 'paper' || activeGroup === 'stars') selectGroup(activeGroup);
   refreshUndoDecoration();
   render();

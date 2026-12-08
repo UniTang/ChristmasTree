@@ -1,28 +1,15 @@
-import { drawScene, loadArtwork } from '../render/renderer.js?v=mobile2';
-import { drawPaper } from '../render/paper.js?v=mobile2';
+import { waitForArtwork } from '../render/artwork.js';
+import { drawScene } from '../render/renderer.js?v=mobile3';
+import { drawPaper } from '../render/paper.js?v=mobile3';
 
 export const exportRatios = ['3:4', '4:3', '1:1', '9:16', '16:9'];
 
 export async function prepareArtwork({ tree, ornaments, paper }) {
   const sources = new Set([tree, paper?.image, ...ornaments.map(ornament => ornament.image)]);
-  const assets = Promise.all([...sources].filter(Boolean).map(source => {
-    const image = loadArtwork(source);
-    if (image.complete) {
-      return image.naturalWidth ? Promise.resolve() : Promise.reject(new Error('Image failed to load'));
-    }
-    return new Promise((resolve, reject) => {
-      image.addEventListener('load', resolve, { once: true });
-      image.addEventListener('error', reject, { once: true });
-    });
-  }));
-  let timer;
-  try {
-    await Promise.race([assets, new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error('Artwork load timed out')), 12000);
-    })]);
-  } finally {
-    clearTimeout(timer);
-  }
+  const missing = await Promise.all([...sources].filter(Boolean).map(async source =>
+    await waitForArtwork(source) ? null : source
+  ));
+  return missing.filter(Boolean);
 }
 
 export async function imageForSaving(canvas) {

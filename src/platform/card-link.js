@@ -1,6 +1,6 @@
 import { legacyStarDesigns, ornamentGroups, paperPatterns, treeStyles } from '../game/catalog.js?v=stickers1';
-import { loadArtwork } from '../render/renderer.js?v=mobile2';
-import { exportRatios } from './image-export.js?v=mobile2';
+import { loadArtwork } from '../render/artwork.js';
+import { exportRatios } from './image-export.js?v=mobile3';
 import { packStickers, unpackStickers } from './card-stickers.js';
 
 const sharedDesigns = ornamentGroups.filter(group => !['custom', 'paper'].includes(group.id))
