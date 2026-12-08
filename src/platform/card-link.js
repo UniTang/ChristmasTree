@@ -1,6 +1,7 @@
 import { legacyStarDesigns, ornamentGroups, paperPatterns, treeStyles } from '../game/catalog.js?v=stickers1';
-import { loadArtwork } from '../render/renderer.js?v=mobile1';
-import { exportRatios } from './image-export.js?v=mobile1';
+import { loadArtwork } from '../render/renderer.js?v=mobile2';
+import { exportRatios } from './image-export.js?v=mobile2';
+import { packStickers, unpackStickers } from './card-stickers.js';
 
 const sharedDesigns = ornamentGroups.filter(group => !['custom', 'paper'].includes(group.id))
   .flatMap(group => group.items);
@@ -35,12 +36,13 @@ export function createCardLink(card, base = location.href) {
     ...[item.x, item.y, item.size, item.rotation % (Math.PI * 2)].map(value => Math.round(value * 10000))
   ]);
   const dimensions = [Math.round(card.width), Math.round(card.height)];
+  const packed = packStickers(ornaments);
   const url = new URL(base);
   url.search = '';
   url.hash = '';
   let longToken;
-  for (const maxEdge of sketches.length ? [256, 160, 96, 64] : [256]) {
-    const token = encode([1, dimensions, card.ratio, card.to, card.from, tree, ornaments,
+  for (const maxEdge of sketches.length ? [192, 112, 64] : [192]) {
+    const token = encode([packed === null ? 1 : 2, dimensions, card.ratio, card.to, card.from, tree, packed ?? ornaments,
       sketches.map(source => inlineImage(source, source === card.tree ? maxEdge : maxEdge * .65)), card.paper?.id ?? null]);
     if (url.href.length + token.length + 6 <= preferredLinkLength) {
       url.searchParams.set('card', token);
@@ -71,8 +73,9 @@ export function readCardLink(locationPart) {
   const legacy = [0, 1].includes(data?.tree) && Array.isArray(data.ornaments);
   const card = legacy ? [1, [600, 800], '3:4', '', '', treeSources.length + data.tree,
     data.ornaments.map(item => [item.type, ...[item.x, item.y, item.size, item.rotation].map(value => Math.round(value * 10000))]), []] : data;
-  if (!Array.isArray(card) || card[0] !== 1) throw new Error('Unknown card format');
-  const [, dimensions, ratio, to, from, tree, ornaments, sketches, paperId] = card;
+  if (!Array.isArray(card) || ![1, 2].includes(card[0])) throw new Error('Unknown card format');
+  const [version, dimensions, ratio, to, from, tree, stickerData, sketches, paperId] = card;
+  const ornaments = version === 2 ? unpackStickers(stickerData) : stickerData;
   const [width, height] = dimensions;
   if (![width, height].every(value => Number.isInteger(value) && value > 0 && value <= 5000)
     || !exportRatios.includes(ratio)

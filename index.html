@@ -12,7 +12,7 @@
   <meta property="og:image" content="https://unitang.github.io/ChristmasTree/assets/handdrawn/fb-001-tree.png">
   <link rel="stylesheet" href="./styles/main.css?v=mobile1">
   <link rel="stylesheet" href="./styles/ornament-categories.css">
-  <link rel="stylesheet" href="./styles/greeting-card.css?v=mobile1">
+  <link rel="stylesheet" href="./styles/greeting-card.css?v=mobile2">
 </head>
 <body>
   <main class="game-shell">
@@ -49,8 +49,8 @@
   <dialog id="savePictureDialog" aria-labelledby="savePictureTitle">
     <button class="close" id="closeSavePicture" aria-label="关闭图片">×</button>
     <h2 id="savePictureTitle">保存图片</h2>
-    <p>手机长按图片保存，电脑可右键保存。</p>
-    <img id="savePictureImage" alt="可以长按保存的圣诞贺卡">
+    <p id="savePictureStatus" role="status">手机长按图片保存，电脑可右键保存。</p>
+    <img id="savePictureImage" alt="可以长按保存的圣诞贺卡" hidden>
   </dialog>
   <dialog id="shareCard" aria-labelledby="greetingTitle">
     <button class="close" id="closeShareCard" aria-label="关闭贺卡，开始装饰">×</button>
@@ -62,6 +62,6 @@
     <p id="greetingStatus" role="status">正在准备贺卡…</p>
     <canvas id="sharedCardImage" role="img" aria-label="朋友分享的圣诞树贺卡" hidden></canvas>
   </dialog>
-  <script type="module" src="./src/main.js?v=stickers1"></script>
+  <script type="module" src="./src/main.js?v=mobile2"></script>
 </body>
 </html>

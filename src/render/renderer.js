@@ -1,10 +1,19 @@
 const TAU=Math.PI*2;
 const imageCache=new Map();
+const supportsWebP = typeof CSS !== 'undefined' &&
+  CSS.supports('background-image', 'image-set(url("image.webp") type("image/webp"))');
+
+export function artworkSource(source) {
+  const canOptimize = /^\.\/assets\/(?:cutouts\/|handdrawn\/|cutout-thumbnails\.png$)/.test(source);
+  return supportsWebP && canOptimize ? source.replace(/\.png$/, '.webp') : source;
+}
+
 export function loadArtwork(source, onLoad){
   if(!imageCache.has(source)){
     const image=new Image();
     imageCache.set(source,image);
-    image.src=source;
+    image.addEventListener('error', () => imageCache.delete(source), { once: true });
+    image.src=artworkSource(source);
   }
   const image = imageCache.get(source);
   if (onLoad && !image.complete) image.addEventListener('load', onLoad, { once:true });
@@ -42,16 +51,14 @@ export function drawSceneBase(ctx,width,height,treeIndex,customTree){
 }
 export function drawSceneStickers(ctx,width,height,ornaments,selectedId,controls,preview){
  const scale=width/600;
- for(const o of ornaments){const x=o.x*width,y=o.y*height,size=o.size*width;drawSticker(ctx,o,x,y,size,scale);if(controls&&o.instanceId===selectedId)drawControls(ctx,o,x,y,size,scale)}
- if(preview)drawSticker(ctx,preview,preview.x*width,preview.y*height,preview.size*width,scale,.72);
+ for(const o of ornaments){const x=o.x*width,y=o.y*height,size=o.size*width;drawSticker(ctx,o,x,y,size);if(controls&&o.instanceId===selectedId)drawControls(ctx,o,x,y,size,scale)}
+ if(preview)drawSticker(ctx,preview,preview.x*width,preview.y*height,preview.size*width,.72);
 }
-function drawSticker(ctx,o,x,y,size,scale,alpha=1){
+function drawSticker(ctx,o,x,y,size,alpha=1){
   ctx.save();
   ctx.translate(x,y);
   ctx.rotate(o.rotation);
   ctx.globalAlpha=alpha;
-  ctx.shadowColor='#3334';
-  ctx.shadowBlur=5*scale;
   if(o.image){
     const image=loadArtwork(o.image);
     if(image.naturalWidth){

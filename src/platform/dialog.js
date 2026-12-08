@@ -7,9 +7,11 @@ export function isDialogOpen(dialog) {
 
 export function showDialog(dialog) {
   if (isDialogOpen(dialog)) return;
-  if (typeof dialog.showModal === 'function') {
-    dialog.showModal();
-    return;
+  if (!/MicroMessenger/i.test(navigator.userAgent) && typeof dialog.showModal === 'function') {
+    try {
+      dialog.showModal();
+      return;
+    } catch { /* Embedded browsers can expose showModal without a working top layer. */ }
   }
   if (!backdrop) {
     backdrop = document.createElement('div');
@@ -22,7 +24,7 @@ export function showDialog(dialog) {
   dialog.classList.add('dialog-fallback');
   dialog.setAttribute('open', '');
   dialog.style.zIndex = String(20 + fallbackStack.length);
-  dialog.querySelector('button')?.focus();
+  dialog.querySelector('button')?.focus({ preventScroll: true });
 }
 
 export function closeDialog(dialog) {

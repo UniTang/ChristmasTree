@@ -1,10 +1,10 @@
 import { ornamentGroups, treeStyles } from './game/catalog.js?v=stickers1';
 import { cutoutThumbnails } from './game/cutout-catalog.js';
 import { state, addOrnament, selected, removeSelected } from './game/state.js?v=stickers1';
-import { drawSceneBase, drawSceneStickers, loadArtwork } from './render/renderer.js?v=mobile1';
-import { drawPaper } from './render/paper.js?v=mobile1';
-import { setupCards } from './platform/card-ui.js?v=stickers1';
-import { closeDialog, showDialog } from './platform/dialog.js';
+import { artworkSource, drawSceneBase, drawSceneStickers, loadArtwork } from './render/renderer.js?v=mobile2';
+import { drawPaper } from './render/paper.js?v=mobile2';
+import { setupCards } from './platform/card-ui.js?v=mobile2';
+import { closeDialog, showDialog } from './platform/dialog.js?v=mobile2';
 
 const canvas=document.querySelector('#scene');
 const ctx=canvas.getContext('2d');
@@ -61,7 +61,8 @@ function resize(){
   const { width, height } = canvas.getBoundingClientRect();
   if (width === sceneWidth && height === sceneHeight) return;
   if (!width || !height) return;
-  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const maxDpr = /MicroMessenger/i.test(navigator.userAgent) ? 1.5 : 2;
+  const dpr = Math.min(devicePixelRatio || 1, maxDpr);
   sceneWidth = width;
   sceneHeight = height;
   canvas.width = baseLayer.width = Math.max(1, Math.round(width * dpr));
@@ -115,19 +116,19 @@ function addCard(item){
       const column = item.thumbnail % columns;
       const row = Math.floor(item.thumbnail / columns);
       icon.className = 'ornament-sprite';
-      icon.style.backgroundImage = `url("${image}")`;
+      icon.style.backgroundImage = `url("${artworkSource(image)}")`;
       icon.style.backgroundSize = `${columns * 100}% ${rows * 100}%`;
       icon.style.backgroundPosition = `${column / (columns - 1) * 100}% ${row / (rows - 1) * 100}%`;
       card.setAttribute('aria-label', item.label);
     } else if(item.cell===undefined){
       const image=document.createElement('img');
-      image.src=item.image;
+      image.src=artworkSource(item.image);
       image.loading='lazy';
       image.alt=item.label || '自绘装饰';
       icon.append(image);
     }else{
       icon.className='ornament-sprite';
-      icon.style.backgroundImage=`url("${item.image}")`;
+      icon.style.backgroundImage=`url("${artworkSource(item.image)}")`;
       icon.style.backgroundPosition=`${item.cell%3*50}% ${Math.floor(item.cell/3)*50}%`;
       card.setAttribute('aria-label',item.label);
     }
@@ -283,7 +284,7 @@ function switchTree(direction){
   state.selectedId=null;
   const source=state.customTrees[state.treeIndex];
   if(source)loadArtwork(source,render);
-  selectGroup(treeStyles[state.treeIndex]?.[0]||'emoji');
+  if (activeGroup === 'paper' || activeGroup === 'stars') selectGroup(activeGroup);
   refreshUndoDecoration();
   render();
 }

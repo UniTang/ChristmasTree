@@ -1,6 +1,7 @@
 #result,
 #shareCard,
 #savePictureDialog {
+  max-height: 90vh;
   max-height: 90dvh;
   overflow-y: auto;
 }
@@ -68,7 +69,7 @@
   border-radius: 14px;
 }
 
-#shareCard [hidden], #result [hidden] {
+#shareCard [hidden], #result [hidden], #savePictureDialog [hidden] {
   display: none !important;
 }
 
@@ -103,7 +104,7 @@ dialog::backdrop { backdrop-filter: none; }
   position: relative;
   isolation: isolate;
   width: min(240px, 85%);
-  aspect-ratio: 3 / 2;
+  height: 150px;
   margin: 24px auto 8px;
   border: 0;
   border-radius: 10px;
@@ -111,6 +112,10 @@ dialog::backdrop { backdrop-filter: none; }
   perspective: 600px;
   box-shadow: 0 12px 22px #855d4c30;
   cursor: pointer;
+}
+
+@supports (aspect-ratio: 3 / 2) {
+  .envelope { height: auto; aspect-ratio: 3 / 2; }
 }
 
 .envelope::before {
