@@ -1,8 +1,9 @@
-import { ornamentGroups, treeStyles } from './game/catalog.js';
-import { state, addOrnament, selected, removeSelected } from './game/state.js';
+import { ornamentGroups, treeStyles } from './game/catalog.js?v=stickers1';
+import { cutoutThumbnails } from './game/cutout-catalog.js';
+import { state, addOrnament, selected, removeSelected } from './game/state.js?v=stickers1';
 import { drawSceneBase, drawSceneStickers, loadArtwork } from './render/renderer.js?v=mobile1';
 import { drawPaper } from './render/paper.js?v=mobile1';
-import { setupCards } from './platform/card-ui.js?v=mobile1';
+import { setupCards } from './platform/card-ui.js?v=stickers1';
 import { closeDialog, showDialog } from './platform/dialog.js';
 
 const canvas=document.querySelector('#scene');
@@ -109,7 +110,16 @@ function addCard(item){
   card.title=item.label||'拖到树上';
   if(item.image){
     const icon=document.createElement('span');
-    if(item.cell===undefined){
+    if (item.thumbnail !== undefined) {
+      const { image, columns, rows } = cutoutThumbnails;
+      const column = item.thumbnail % columns;
+      const row = Math.floor(item.thumbnail / columns);
+      icon.className = 'ornament-sprite';
+      icon.style.backgroundImage = `url("${image}")`;
+      icon.style.backgroundSize = `${columns * 100}% ${rows * 100}%`;
+      icon.style.backgroundPosition = `${column / (columns - 1) * 100}% ${row / (rows - 1) * 100}%`;
+      card.setAttribute('aria-label', item.label);
+    } else if(item.cell===undefined){
       const image=document.createElement('img');
       image.src=item.image;
       image.loading='lazy';

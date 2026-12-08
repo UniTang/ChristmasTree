@@ -1,4 +1,4 @@
-import { treeStyles } from './catalog.js';
+import { treeStyles } from './catalog.js?v=stickers1';
 
 export const state = {
   treeIndex: 0,

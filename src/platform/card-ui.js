@@ -1,5 +1,5 @@
 import { prepareArtwork, renderCard } from './image-export.js?v=mobile1';
-import { createCardLink, getCardToken, readCardLink } from './card-link.js?v=mobile1';
+import { createCardLink, getCardToken, readCardLink } from './card-link.js?v=stickers1';
 import { closeDialog, isDialogOpen, showDialog } from './dialog.js';
 
 const find = id => document.getElementById(id);

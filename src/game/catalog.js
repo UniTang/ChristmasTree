@@ -1,3 +1,5 @@
+import { cutoutsByCategory } from './cutout-catalog.js';
+
 // Catalog entries describe reusable designs; placed ornaments store their own transforms.
 export const catalog = [
   { id:'ruby', emoji:'🔴', color:'#d95d54' }, { id:'gold', emoji:'🟡', color:'#efb843' },
@@ -14,6 +16,11 @@ export const treeStyles = [
 ];
 
 const ornamentNames = ['红彩灯', '黄彩灯', '红袜子', '绿袜子', '蓝袜子', '礼物盒', '铃铛', '小雪人', '姜饼屋'];
+const illustratedOrnaments = treeStyles.flatMap(([style, name]) =>
+  ornamentNames.map((label, cell) => ({
+    id: `${style}-${cell}`, label: `${name} · ${label}`, cell,
+    image: `./assets/handdrawn/${style}-ornaments.png`
+  })));
 const patternNames = [
   ['松枝', '红果', '飘雪', '小松树'],
   ['雪团', '松枝', '星芒', '红点'],
@@ -28,23 +35,54 @@ export const paperPatterns = treeStyles.flatMap(([style, name], index) =>
     const id = `${style}-${position + 1}`;
     return { id, style, label: `${name} · ${pattern}`, image: `./assets/patterns/${id}.jpg` };
   }));
-const stars = treeStyles.flatMap(([style, name]) =>
-  ['金五角星', '金八芒星'].map((shape, position) => ({
-    id: `star-${style}-${position + 1}`,
-    style,
-    label: `${name} · ${shape}`,
-    image: `./assets/stars/${style}-${position + 1}.png`
-  })));
+const stars = treeStyles.map(([style, name]) => ({
+  id: `star-${style}-2`,
+  style,
+  label: `${name} · 金八芒星`,
+  image: `./assets/stars/${style}-2.png`
+}));
+
+// Old links with the cropped star use the intact star in the same style.
+export const legacyStarDesigns = stars.map(star => ({
+  ...star, id: `star-${star.style}-1`
+}));
+
+const objectCategories = [
+  ['round-lights', '圆形彩灯'],
+  ['spindle-lights', '梭形彩灯', [0, 1]],
+  ['stockings', '袜子', [2, 3, 4]],
+  ['cats', '圣诞猫猫'],
+  ['bells', '铃铛', [6]],
+  ['stars', '星星'],
+  ['bows', '蝴蝶结'],
+  ['snowflakes', '雪花'],
+  ['gifts', '礼物盒', [5]],
+  ['garlands', '灯串'],
+  ['sweets', '糖果与饼干'],
+  ['snowmen', '小雪人', [7]],
+  ['gingerbread-houses', '姜饼屋', [8]],
+  ['animals', '动物挂件'],
+  ['pinecones-and-acorns', '松果与橡果'],
+  ['greenery', '枝叶与浆果'],
+  ['hearts', '爱心'],
+  ['orange-slices', '橙片'],
+  ['mushrooms', '蘑菇'],
+  ['other', '其他挂件']
+];
+
 export const ornamentGroups = [
-  ...treeStyles.map(([id, name]) => ({
+  ...objectCategories.map(([id, name, cells = []]) => ({
     id, name,
-    items: ornamentNames.map((label, cell) => ({
-      id: `${id}-${cell}`, label, cell,
-      image: `./assets/handdrawn/${id}-ornaments.png`
-    }))
+    items: [
+      ...(cutoutsByCategory[name] ?? []).map(([number, label]) => ({
+        id: `cutout-${number}`, label, thumbnail: Number(number) - 1,
+        image: `./assets/cutouts/${number}.png`
+      })),
+      ...illustratedOrnaments.filter(item => cells.includes(item.cell)),
+      ...(id === 'stars' ? stars : [])
+    ]
   })),
   { id: 'emoji', name: 'Emoji', items: catalog },
-  { id: 'stars', name: '星星', items: stars },
   { id: 'paper', name: '背景', items: paperPatterns },
   { id: 'custom', name: '自绘', items: [] }
 ];

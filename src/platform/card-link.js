@@ -1,9 +1,10 @@
-import { ornamentGroups, paperPatterns, treeStyles } from '../game/catalog.js';
+import { legacyStarDesigns, ornamentGroups, paperPatterns, treeStyles } from '../game/catalog.js?v=stickers1';
 import { loadArtwork } from '../render/renderer.js?v=mobile1';
 import { exportRatios } from './image-export.js?v=mobile1';
 
-const designs = new Map(ornamentGroups.filter(group => !['custom', 'paper'].includes(group.id))
-  .flatMap(group => group.items.map(item => [item.id, item])));
+const sharedDesigns = ornamentGroups.filter(group => !['custom', 'paper'].includes(group.id))
+  .flatMap(group => group.items);
+const designs = new Map([...sharedDesigns, ...legacyStarDesigns].map(item => [item.id, item]));
 const treeSources = treeStyles.map(([id]) => `./assets/handdrawn/${id}-tree.png`);
 const safeImage = /^data:image\/(?:png|webp);base64,[\w+/=]+$/;
 const maxTokenLength = 32000;
