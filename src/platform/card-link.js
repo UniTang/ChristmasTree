@@ -1,6 +1,6 @@
 import { legacyStarDesigns, ornamentGroups, paperPatterns, treeStyles } from '../game/catalog.js?v=stickers1';
-import { loadArtwork } from '../render/artwork.js';
-import { exportRatios } from './image-export.js?v=mobile3';
+import { loadArtwork } from '../render/artwork.js?v=mobile4';
+import { exportRatios } from './image-export.js?v=mobile4';
 import { packStickers, unpackStickers } from './card-stickers.js';
 
 const sharedDesigns = ornamentGroups.filter(group => !['custom', 'paper'].includes(group.id))
@@ -88,8 +88,9 @@ export function readCardLink(locationPart) {
   let treeIndex = 0;
   if (Array.isArray(tree) && tree[0] === 'sketch' && sketches[tree[1]]) treeSource = sketches[tree[1]];
   else if (Number.isInteger(tree) && tree >= 0 && tree <= treeSources.length + 1) {
-    treeSource = treeSources[tree];
-    treeIndex = tree;
+    // Links that used a retired tree still open with an illustrated tree.
+    treeIndex = tree < treeSources.length ? tree : tree - treeSources.length;
+    treeSource = treeSources[treeIndex];
   } else throw new Error('Invalid tree');
 
   const stickers = ornaments.map(([id, ...numbers]) => {

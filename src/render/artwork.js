@@ -2,13 +2,16 @@ const cache = new Map();
 const inWeChat = typeof navigator !== 'undefined' && /MicroMessenger/i.test(navigator.userAgent);
 const supportsWebP = typeof CSS !== 'undefined' &&
   CSS.supports('background-image', 'image-set(url("image.webp") type("image/webp"))');
+const bundledArtwork = typeof document === 'undefined' ? {} :
+  JSON.parse(document.getElementById('startup-artwork')?.textContent || '{}');
 
 function sourcesFor(source) {
   const startupImage = /^\.\/assets\/(?:cutout-thumbnails|handdrawn\/[a-z]{2}-\d{3}-tree)\.png$/.test(source);
   const hasWebP = startupImage || /^\.\/assets\/(?:cutouts|handdrawn)\/.+\.png$/.test(source);
-  if (inWeChat && startupImage) return [source.replace(/\.png$/, '.mobile.png'), source];
-  if (!inWeChat && supportsWebP && hasWebP) return [source.replace(/\.png$/, '.webp'), source];
-  return [source];
+  const candidates = [bundledArtwork[source]];
+  if (inWeChat && startupImage) candidates.push(source.replace(/\.png$/, '.mobile.png'));
+  if (!inWeChat && supportsWebP && hasWebP) candidates.push(source.replace(/\.png$/, '.webp'));
+  return [...candidates, source].filter(Boolean);
 }
 
 function getArtwork(source) {

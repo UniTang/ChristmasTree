@@ -1,10 +1,10 @@
 import { ornamentGroups, treeStyles } from './game/catalog.js?v=stickers1';
 import { cutoutThumbnails } from './game/cutout-catalog.js';
-import { state, addOrnament, selected, removeSelected } from './game/state.js?v=stickers1';
-import { loadArtwork, waitForArtwork } from './render/artwork.js';
-import { drawSceneBase, drawSceneStickers } from './render/renderer.js?v=mobile3';
-import { drawPaper } from './render/paper.js?v=mobile3';
-import { setupCards } from './platform/card-ui.js?v=mobile3';
+import { state, addOrnament, selected, removeSelected } from './game/state.js?v=mobile4';
+import { loadArtwork, waitForArtwork } from './render/artwork.js?v=mobile4';
+import { drawSceneBase, drawSceneStickers } from './render/renderer.js?v=mobile4';
+import { drawPaper } from './render/paper.js?v=mobile4';
+import { setupCards } from './platform/card-ui.js?v=mobile4';
 import { closeDialog, showDialog } from './platform/dialog.js?v=mobile2';
 
 const canvas=document.querySelector('#scene');
@@ -20,6 +20,30 @@ let gesture=null,preview=null;
 const backgrounds = new Map();
 const decorationHistory = new Map();
 const undoDecoration = document.querySelector('#undoDecoration');
+const treeMessage = document.querySelector('#treeMessage');
+const treeStatus = document.querySelector('#treeStatus');
+const retryTree = document.querySelector('#retryTree');
+
+function showCurrentTree() {
+  const source = state.customTrees[state.treeIndex];
+  if (loadArtwork(source).naturalWidth) {
+    treeMessage.hidden = true;
+  } else {
+    treeMessage.hidden = false;
+    treeStatus.textContent = '正在加载手绘树…';
+    retryTree.hidden = true;
+    waitForArtwork(source).then(loaded => {
+      if (source !== state.customTrees[state.treeIndex]) return;
+      treeMessage.hidden = loaded;
+      treeStatus.textContent = '这棵树暂时加载失败';
+      retryTree.hidden = loaded;
+      render();
+    });
+  }
+  render();
+}
+
+retryTree.onclick = showCurrentTree;
 
 function captureDecoration() {
   return {
@@ -82,13 +106,13 @@ function render(){
     const tree = state.customTrees[state.treeIndex];
     const paper = backgrounds.get(state.treeIndex)?.image;
     const key = [
-      state.treeIndex, tree && loadArtwork(tree, render).naturalWidth,
+      tree, loadArtwork(tree).naturalWidth,
       paper, paper && loadArtwork(paper, render).naturalWidth
     ].join('|');
     // The tree and paper only need to be drawn again when their artwork or size changes.
     if (baseKey !== key) {
       baseContext.clearRect(0, 0, sceneWidth, sceneHeight);
-      drawSceneBase(baseContext, sceneWidth, sceneHeight, state.treeIndex, tree);
+      drawSceneBase(baseContext, sceneWidth, sceneHeight, tree);
       drawPaper(baseContext, sceneWidth, sceneHeight, paper);
       baseKey = key;
     }
@@ -116,6 +140,16 @@ function paintSprite(icon, source) {
   if (image.naturalWidth) show(image);
 }
 
+function loadCutoutThumbnails() {
+  const show = image => {
+    tray.style.setProperty('--cutout-sheet', `url("${image.src}")`);
+    tray.classList.add('has-cutout-sheet');
+    render();
+  };
+  const image = loadArtwork(cutoutThumbnails.image, show);
+  if (image.naturalWidth) show(image);
+}
+
 function addCard(item){
   const card=document.createElement('button');
   card.className='ornament-card';
@@ -124,10 +158,12 @@ function addCard(item){
   if(item.image){
     const icon=document.createElement('span');
     if (item.thumbnail !== undefined) {
-      const { image, columns, rows } = cutoutThumbnails;
+      const { columns, rows } = cutoutThumbnails;
       const column = item.thumbnail % columns;
       const row = Math.floor(item.thumbnail / columns);
-      paintSprite(icon, image);
+      icon.className = 'ornament-sprite cutout-sprite';
+      icon.textContent = '✦';
+      icon.setAttribute('aria-hidden', 'true');
       icon.style.backgroundSize = `${columns * 100}% ${rows * 100}%`;
       icon.style.backgroundPosition = `${column / (columns - 1) * 100}% ${row / (rows - 1) * 100}%`;
       card.setAttribute('aria-label', item.label);
@@ -214,8 +250,8 @@ for(const group of ornamentGroups){
   categories.append(button);
 }
 selectGroup(activeGroup);
-loadArtwork(state.customTrees[0],render);
-loadArtwork(cutoutThumbnails.image, render);
+showCurrentTree();
+loadCutoutThumbnails();
 
 canvas.onpointerdown = event => {
   if (gesture || (event.pointerType === 'mouse' && event.button !== 0)) return;
@@ -293,8 +329,7 @@ function switchTree(direction){
   if (gesture) return;
   state.treeIndex=(state.treeIndex+direction+state.trees.length)%state.trees.length;
   state.selectedId=null;
-  const source=state.customTrees[state.treeIndex];
-  if (source) waitForArtwork(source).then(render);
+  showCurrentTree();
   if (activeGroup === 'paper' || activeGroup === 'stars') selectGroup(activeGroup);
   refreshUndoDecoration();
   render();
@@ -428,11 +463,11 @@ document.querySelector('#saveDrawing').onclick = () => {
     state.treeIndex = state.trees.length - 1;
     state.selectedId = null;
     refreshUndoDecoration();
+    showCurrentTree();
   } else {
     ornamentGroups.find(group => group.id === 'custom').items.push({ id: `custom-${Date.now()}`, image, emoji: '🎨' });
     selectGroup('custom');
   }
-  loadArtwork(image, render);
   render();
   closeDialog(drawDialog);
 };

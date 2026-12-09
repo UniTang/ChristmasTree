@@ -1,4 +1,4 @@
-import { loadArtwork } from './artwork.js';
+import { loadArtwork } from './artwork.js?v=mobile4';
 
 // Mirroring each neighbor keeps the edges joined when a swatch repeats.
 export function drawPaper(ctx, width, height, source, fallback) {

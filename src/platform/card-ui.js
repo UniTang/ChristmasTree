@@ -1,5 +1,5 @@
-import { imageForSaving, prepareArtwork, renderCard } from './image-export.js?v=mobile3';
-import { createCardLink, getCardToken, readCardLink } from './card-link.js?v=mobile3';
+import { imageForSaving, prepareArtwork, renderCard } from './image-export.js?v=mobile4';
+import { createCardLink, getCardToken, readCardLink } from './card-link.js?v=mobile4';
 import { closeDialog, isDialogOpen, showDialog } from './dialog.js?v=mobile2';
 
 const find = id => document.getElementById(id);

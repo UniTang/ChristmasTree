@@ -1,9 +1,11 @@
 import { treeStyles } from './catalog.js?v=stickers1';
 
+const illustratedTrees = treeStyles.map(([id]) => `./assets/handdrawn/${id}-tree.png`);
+
 export const state = {
   treeIndex: 0,
-  customTrees: [...treeStyles.map(([id]) => `./assets/handdrawn/${id}-tree.png`), null, null],
-  trees: Array.from({ length: treeStyles.length + 2 }, () => []),
+  customTrees: illustratedTrees,
+  trees: illustratedTrees.map(() => []),
   selectedId: null
 };
 Object.defineProperty(state,'ornaments',{get(){return this.trees[this.treeIndex]},set(value){this.trees[this.treeIndex]=value}});

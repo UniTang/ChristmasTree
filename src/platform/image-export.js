@@ -1,6 +1,6 @@
-import { waitForArtwork } from '../render/artwork.js';
-import { drawScene } from '../render/renderer.js?v=mobile3';
-import { drawPaper } from '../render/paper.js?v=mobile3';
+import { waitForArtwork } from '../render/artwork.js?v=mobile4';
+import { drawScene } from '../render/renderer.js?v=mobile4';
+import { drawPaper } from '../render/paper.js?v=mobile4';
 
 export const exportRatios = ['3:4', '4:3', '1:1', '9:16', '16:9'];
 
@@ -24,7 +24,7 @@ export async function imageForSaving(canvas) {
   });
 }
 
-export function renderCard({ width, height, ornaments, treeIndex, ratio, to, from, tree, paper }, maxEdge = 1600,
+export function renderCard({ width, height, ornaments, ratio, to, from, tree, paper }, maxEdge = 1600,
   output = document.createElement('canvas')) {
   const [ratioWidth, ratioHeight] = ratio.split(':').map(Number);
   const resolution = Math.floor(maxEdge / Math.max(ratioWidth, ratioHeight));
@@ -46,7 +46,7 @@ export function renderCard({ width, height, ornaments, treeIndex, ratio, to, fro
   const bleed = Math.min(width, height) * .025;
   ctx.rect(-bleed, -bleed, width + bleed * 2, height + bleed * 2);
   ctx.clip();
-  drawScene(ctx, width, height, ornaments, null, false, null, treeIndex, tree);
+  drawScene(ctx, width, height, ornaments, tree);
   ctx.restore();
 
   drawPaper(ctx, output.width, output.height, paper?.image, '#f7eee0');

@@ -37,6 +37,11 @@
   pointer-events: none;
 }
 
+.has-cutout-sheet .cutout-sprite {
+  background-image: var(--cutout-sheet);
+  color: transparent;
+}
+
 .paper-card {
   color: #49634b;
   font-size: 12px;

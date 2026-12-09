@@ -14,6 +14,16 @@
   gap: 6px;
 }
 
+.tree-load-message:not([hidden]) {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: #66765f;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
 #undoDecoration {
   min-height: 32px;
   padding-inline: 10px;
